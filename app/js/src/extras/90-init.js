@@ -3,12 +3,15 @@
 	function hookRenderPreview() {
 		window.rtlmdAfterPreview = function () {
 			renderFrontMatterBanner();
+			decorateReadMarks();
 			// Always (re)build the TOC list, even when the setting is off —
 			// otherwise the toggle button/panel has nothing to show once re-enabled.
 			buildTocFromHtml();
 			updateWordCount();
 			syncLineNumbers();
 			liveAfterPreview();
+			scrollPendingReadMark();
+			if (typeof window.rtlmdRefreshFind === 'function') window.rtlmdRefreshFind();
 		};
 	}
 
@@ -26,11 +29,35 @@
 			var panel = document.getElementById('find-panel');
 			toggleFindPanel(panel && panel.classList.contains('hidden'));
 		});
-		document.getElementById('find-next').addEventListener('click', function () { runFind('next'); });
-		document.getElementById('find-prev').addEventListener('click', function () { runFind('prev'); });
+		document.getElementById('find-next').addEventListener('click', function () { applyFind('next'); });
+		document.getElementById('find-prev').addEventListener('click', function () { applyFind('prev'); });
 		document.getElementById('find-replace-one').addEventListener('click', function () { runReplace(false); });
 		document.getElementById('find-replace-all').addEventListener('click', function () { runReplace(true); });
 		document.getElementById('find-close').addEventListener('click', function () { toggleFindPanel(false); });
+		var findInput = document.getElementById('find-input');
+		if (findInput) {
+			findInput.addEventListener('input', function () {
+				findState.idx = 0;
+				applyFind('same');
+			});
+			findInput.addEventListener('keydown', function (e) {
+				if (e.key === 'Enter') {
+					e.preventDefault();
+					applyFind(e.shiftKey ? 'prev' : 'next');
+				} else if (e.key === 'Escape') {
+					e.preventDefault();
+					toggleFindPanel(false);
+				}
+			});
+		}
+		var findCase = document.getElementById('find-case');
+		if (findCase) {
+			findCase.addEventListener('change', function () {
+				findState.idx = 0;
+				applyFind('same');
+			});
+		}
+		bindReadMarks();
 
 		document.getElementById('doc-search').addEventListener('input', function () {
 			filterDocList(this.value);
@@ -64,7 +91,14 @@
 				e.preventDefault();
 				toggleFindPanel(true);
 				var rep = document.getElementById('replace-input');
-				if (rep) rep.focus();
+				if (rep && getComputedStyle(rep).display !== 'none') rep.focus();
+			}
+			if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+				var panel = document.getElementById('find-panel');
+				if (panel && !panel.classList.contains('hidden')) {
+					e.preventDefault();
+					toggleFindPanel(false);
+				}
 			}
 		});
 

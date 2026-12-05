@@ -5,7 +5,8 @@
 		var payload = {
 			version: 1,
 			exportedAt: Date.now(),
-			docs: api.docsState.items
+			docs: api.docsState.items,
+			groups: typeof window.rtlmdGetGroups === 'function' ? window.rtlmdGetGroups() : []
 		};
 		api.downloadFile(JSON.stringify(payload, null, 2), 'markdown-tools-backup.json', 'application/json');
 	}
@@ -26,10 +27,15 @@
 					titleLocked: !!d.titleLocked,
 					lastSavedToDisk: typeof d.lastSavedToDisk === 'string' ? d.lastSavedToDisk : null,
 					snapshots: Array.isArray(d.snapshots) ? d.snapshots : [],
+					groupId: d.groupId || null,
+					readMark: typeof d.readMark === 'string' ? d.readMark : '',
 					updatedAt: d.updatedAt || Date.now(),
 					createdAt: d.createdAt || Date.now()
 				};
 			}));
+			if (Array.isArray(data.groups) && typeof window.rtlmdReplaceGroups === 'function') {
+				window.rtlmdReplaceGroups(data.groups);
+			}
 			var first = api.docsState.items[0];
 			if (first) api.loadDocIntoEditor(first);
 			api.renderDocList();

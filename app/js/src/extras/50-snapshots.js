@@ -52,5 +52,9 @@
 		if (!api) return;
 		var src = api.findDoc(id);
 		if (!src) return;
-		api.createDoc(src.content, (src.title || api.UNTITLED) + ' (copy)', { titleLocked: true });
+		api.createDoc(src.content, (src.title || api.UNTITLED) + ' (copy)', {
+			titleLocked: true,
+			groupId: src.groupId || null,
+			readMark: src.readMark || ''
+		});
 	};

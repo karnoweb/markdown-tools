@@ -86,6 +86,10 @@ jobs:
             done
           }
           {
+            echo "## Changes"
+            echo
+            git log -1 --format='%b'
+            echo
             echo "## Downloads"
             echo
             echo "### Windows"

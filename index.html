@@ -21,7 +21,7 @@
 		<script>
 		(function () {
 			/* Bump RTLMD_ASSET_VER when CSS/JS changes (same ?v= on all app stylesheets + bundle). */
-			window.RTLMD_ASSET_VER = '15';
+			window.RTLMD_ASSET_VER = '16';
 			var PREFS_VER = '3';
 			try {
 				if (localStorage.getItem('rtlmd-prefs-ver') !== PREFS_VER) {
@@ -59,15 +59,15 @@
 		<link id="prism-theme" href="assets/vendor/prism/themes/prism-tomorrow.min.css" rel="stylesheet">
 		<link href="assets/vendor/tailwind.css" rel="stylesheet">
 		<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
-		<link rel="stylesheet" href="app/css/00-tokens-base.css?v=15">
-		<link rel="stylesheet" href="app/css/01-appbar.css?v=15">
-		<link rel="stylesheet" href="app/css/02-sidebar.css?v=15">
-		<link rel="stylesheet" href="app/css/03-editor.css?v=15">
-		<link rel="stylesheet" href="app/css/04-fullview.css?v=15">
-		<link rel="stylesheet" href="app/css/05-preview.css?v=15">
-		<link rel="stylesheet" href="app/css/06-responsive.css?v=15">
-		<link rel="stylesheet" href="app/css/07-components.css?v=15">
-		<link rel="stylesheet" href="app/css/08-settings.css?v=15">
+		<link rel="stylesheet" href="app/css/00-tokens-base.css?v=16">
+		<link rel="stylesheet" href="app/css/01-appbar.css?v=16">
+		<link rel="stylesheet" href="app/css/02-sidebar.css?v=16">
+		<link rel="stylesheet" href="app/css/03-editor.css?v=16">
+		<link rel="stylesheet" href="app/css/04-fullview.css?v=16">
+		<link rel="stylesheet" href="app/css/05-preview.css?v=16">
+		<link rel="stylesheet" href="app/css/06-responsive.css?v=16">
+		<link rel="stylesheet" href="app/css/07-components.css?v=16">
+		<link rel="stylesheet" href="app/css/08-settings.css?v=16">
 	</head>
 	<body>
 		<header id="header" class="app-bar">
@@ -222,6 +222,7 @@
 						<option value="report" data-i18n="templateReport">Report</option>
 					</select>
 				</div>
+				<div id="doc-groups" class="doc-groups" role="tablist" aria-label="Groups"></div>
 				<ul id="doc-list" class="doc-list" role="list"></ul>
 				<p id="doc-empty" class="doc-empty hidden">No documents yet. Tap +.</p>
 			</aside>
@@ -234,18 +235,6 @@
 					<button type="button" class="mobile-view-btn" data-view="preview" role="tab" aria-selected="false" data-i18n="preview">Preview</button>
 				</div>
 				<div id="textbox" class="editor-pane">
-					<div id="find-panel" class="find-panel hidden" role="search">
-						<label class="sr-only" for="find-input">Find</label>
-						<input type="text" id="find-input" class="input input-xs input-bordered" data-i18n-placeholder="find" placeholder="Find">
-						<label class="sr-only" for="replace-input">Replace</label>
-						<input type="text" id="replace-input" class="input input-xs input-bordered" data-i18n-placeholder="replace" placeholder="Replace">
-						<label class="find-case-label"><input type="checkbox" id="find-case"> Aa</label>
-						<button type="button" id="find-prev" class="btn btn-xs btn-ghost" data-i18n="findPrev">Previous</button>
-						<button type="button" id="find-next" class="btn btn-xs btn-ghost" data-i18n="findNext">Next</button>
-						<button type="button" id="find-replace-one" class="btn btn-xs btn-ghost" data-i18n="replaceOne">Replace</button>
-						<button type="button" id="find-replace-all" class="btn btn-xs btn-ghost" data-i18n="replaceAll">Replace all</button>
-						<button type="button" id="find-close" class="btn btn-xs btn-ghost" data-i18n="close">Close</button>
-					</div>
 					<div class="pane-header">
 						<span data-i18n="editor">Editor</span>
 						<span class="pane-header-actions">
@@ -302,6 +291,19 @@
 							<button type="button" class="btn btn-xs btn-ghost" data-export="image" title="Download PNG (high resolution)">Image</button>
 							<button type="button" class="btn btn-xs btn-ghost" data-export="docx" title="Download Word document (.docx)" data-i18n="exportDocx">Word (.docx)</button>
 						</div>
+					</div>
+					<div id="find-panel" class="find-panel hidden" role="search">
+						<label class="sr-only" for="find-input">Find</label>
+						<input type="text" id="find-input" class="input input-xs input-bordered" dir="auto" data-i18n-placeholder="find" placeholder="Find">
+						<span id="find-count" class="find-count" aria-live="polite"></span>
+						<label class="sr-only" for="replace-input">Replace</label>
+						<input type="text" id="replace-input" class="input input-xs input-bordered find-replace-only" dir="auto" data-i18n-placeholder="replace" placeholder="Replace">
+						<label class="find-case-label"><input type="checkbox" id="find-case"> Aa</label>
+						<button type="button" id="find-prev" class="btn btn-xs btn-ghost" data-i18n="findPrev">Previous</button>
+						<button type="button" id="find-next" class="btn btn-xs btn-ghost" data-i18n="findNext">Next</button>
+						<button type="button" id="find-replace-one" class="btn btn-xs btn-ghost find-replace-only" data-i18n="replaceOne">Replace</button>
+						<button type="button" id="find-replace-all" class="btn btn-xs btn-ghost find-replace-only" data-i18n="replaceAll">Replace all</button>
+						<button type="button" id="find-close" class="btn btn-xs btn-ghost" data-i18n="close">Close</button>
 					</div>
 					<div id="front-matter-banner" class="front-matter-banner hidden"></div>
 					<div class="preview-body">
@@ -390,6 +392,6 @@
 		<script src="assets/vendor/mermaid/mermaid.min.js"></script>
 		<script src="assets/vendor/html-to-image/html-to-image.js"></script>
 		<script src="assets/vendor/katex/katex.min.js"></script>
-		<script src="app/js/rtlmd.bundle.js?v=15"></script>
+		<script src="app/js/rtlmd.bundle.js?v=16"></script>
 	</body>
 </html>

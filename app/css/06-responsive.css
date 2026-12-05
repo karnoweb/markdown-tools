@@ -89,6 +89,10 @@
     display: none;
   }
 
+  body.mobile-view-preview .find-replace-only {
+    display: none !important;
+  }
+
   #textbox,
   .editor-pane--preview {
     flex: 1 1 0%;

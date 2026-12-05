@@ -5,6 +5,8 @@
 	var STORAGE_KEY = 'rtlmd-content';
 	var DOCS_KEY = 'rtlmd-docs';
 	var ACTIVE_ID_KEY = 'rtlmd-active-id';
+	var GROUPS_KEY = 'rtlmd-groups';
+	var ACTIVE_GROUP_KEY = 'rtlmd-active-group';
 	var SIDEBAR_KEY = 'rtlmd-sidebar';
 	var THEME_KEY = 'rtlmd-theme';
 	var DIR_KEY = 'rtlmd-dir';

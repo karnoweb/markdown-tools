@@ -13,6 +13,8 @@
 	var STORAGE_KEY = 'rtlmd-content';
 	var DOCS_KEY = 'rtlmd-docs';
 	var ACTIVE_ID_KEY = 'rtlmd-active-id';
+	var GROUPS_KEY = 'rtlmd-groups';
+	var ACTIVE_GROUP_KEY = 'rtlmd-active-group';
 	var SIDEBAR_KEY = 'rtlmd-sidebar';
 	var THEME_KEY = 'rtlmd-theme';
 	var DIR_KEY = 'rtlmd-dir';
@@ -1498,6 +1500,8 @@
 /* ── 40-docs.js ──
    Document history store, File System Access handles, open/save to disk, list UI, bootstrap. */
 	var docsState = { items: [], activeId: null };
+	var docsGroups = [];
+	var activeGroupId = '';
 
 	function normalizeSourcePath(sourcePath) {
 		if (!sourcePath) return '';
@@ -1885,6 +1889,160 @@
 		});
 	}
 
+	function groupLabel(key) {
+		return typeof window.rtlmdT === 'function' ? window.rtlmdT(key) : key;
+	}
+
+	function normalizeGroupList(list) {
+		if (!Array.isArray(list)) return [];
+		var out = [];
+		var seen = {};
+		list.forEach(function (g) {
+			if (!g || !g.id || seen[g.id]) return;
+			var name = String(g.name || '').trim().slice(0, 40);
+			if (!name) return;
+			seen[g.id] = 1;
+			out.push({ id: String(g.id), name: name });
+		});
+		return out;
+	}
+
+	function readGroups() {
+		try {
+			docsGroups = normalizeGroupList(JSON.parse(storageGet(GROUPS_KEY, '[]') || '[]'));
+		} catch (e) {
+			docsGroups = [];
+		}
+		activeGroupId = storageGet(ACTIVE_GROUP_KEY, '') || '';
+		if (activeGroupId && !docsGroups.some(function (g) { return g.id === activeGroupId; })) {
+			activeGroupId = '';
+		}
+	}
+
+	function writeGroups() {
+		storageSet(GROUPS_KEY, JSON.stringify(docsGroups));
+		storageSet(ACTIVE_GROUP_KEY, activeGroupId || '');
+	}
+
+	function setActiveGroup(id) {
+		activeGroupId = id || '';
+		writeGroups();
+		renderDocList();
+	}
+
+	function addGroup() {
+		var name = window.prompt(groupLabel('groupNamePrompt'), '');
+		if (name === null) return;
+		name = String(name).trim().slice(0, 40);
+		if (!name) return;
+		docsGroups.push({ id: uid(), name: name });
+		activeGroupId = docsGroups[docsGroups.length - 1].id;
+		writeGroups();
+		renderDocList();
+	}
+
+	function renameGroup(id) {
+		var g = null;
+		for (var i = 0; i < docsGroups.length; i++) {
+			if (docsGroups[i].id === id) g = docsGroups[i];
+		}
+		if (!g) return;
+		var name = window.prompt(groupLabel('groupNamePrompt'), g.name);
+		if (name === null) return;
+		name = String(name).trim().slice(0, 40);
+		if (!name) return;
+		g.name = name;
+		writeGroups();
+		renderGroupTabs();
+	}
+
+	function deleteGroup(id) {
+		var g = null;
+		for (var i = 0; i < docsGroups.length; i++) {
+			if (docsGroups[i].id === id) g = docsGroups[i];
+		}
+		if (!g) return;
+		if (!window.confirm(groupLabel('deleteGroupConfirm').replace('{name}', g.name))) return;
+		docsGroups = docsGroups.filter(function (x) { return x.id !== id; });
+		docsState.items.forEach(function (d) {
+			if (d.groupId === id) d.groupId = null;
+		});
+		if (activeGroupId === id) activeGroupId = '';
+		writeGroups();
+		writeDocs(docsState.items);
+		renderDocList();
+	}
+
+	function assignDocGroup(id) {
+		var doc = findDoc(id);
+		if (!doc) return;
+		if (!docsGroups.length) {
+			window.alert(groupLabel('noGroups'));
+			return;
+		}
+		var lines = ['0. ' + groupLabel('noGroup')];
+		var current = 0;
+		docsGroups.forEach(function (g, i) {
+			lines.push((i + 1) + '. ' + g.name);
+			if (g.id === doc.groupId) current = i + 1;
+		});
+		var pick = window.prompt(groupLabel('assignGroupPrompt') + '\n\n' + lines.join('\n'), String(current));
+		if (pick === null) return;
+		var n = parseInt(pick, 10);
+		if (isNaN(n) || n < 0 || n > docsGroups.length) return;
+		doc.groupId = n === 0 ? null : docsGroups[n - 1].id;
+		writeDocs(docsState.items);
+		renderDocList();
+	}
+
+	function renderGroupTabs() {
+		var host = document.getElementById('doc-groups');
+		if (!host) return;
+		host.innerHTML = '';
+		function addTab(id, name, canDelete) {
+			var btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'doc-group-tab';
+			var on = (!id && !activeGroupId) || id === activeGroupId;
+			if (on) btn.classList.add('is-active');
+			btn.setAttribute('data-id', id);
+			btn.setAttribute('role', 'tab');
+			btn.setAttribute('aria-selected', on ? 'true' : 'false');
+			btn.title = name;
+			var label = document.createElement('span');
+			label.className = 'doc-group-name';
+			label.textContent = name;
+			btn.appendChild(label);
+			if (canDelete && on) {
+				var del = document.createElement('span');
+				del.className = 'doc-group-del';
+				del.setAttribute('aria-label', groupLabel('deleteGroup'));
+				del.title = groupLabel('deleteGroup');
+				del.textContent = '×';
+				btn.appendChild(del);
+			}
+			host.appendChild(btn);
+		}
+		addTab('', groupLabel('allGroups'), false);
+		docsGroups.forEach(function (g) { addTab(g.id, g.name, true); });
+		var add = document.createElement('button');
+		add.type = 'button';
+		add.className = 'doc-group-add';
+		add.title = groupLabel('addGroup');
+		add.setAttribute('aria-label', groupLabel('addGroup'));
+		add.textContent = '+';
+		host.appendChild(add);
+	}
+
+	window.rtlmdGetGroups = function () { return docsGroups; };
+	window.rtlmdReplaceGroups = function (list) {
+		docsGroups = normalizeGroupList(list);
+		if (activeGroupId && !docsGroups.some(function (g) { return g.id === activeGroupId; })) {
+			activeGroupId = '';
+		}
+		writeGroups();
+	};
+
 	function findDoc(id) {
 		for (var i = 0; i < docsState.items.length; i++) {
 			if (docsState.items[i].id === id) return docsState.items[i];
@@ -2000,9 +2158,13 @@
 		var $empty = $('#doc-empty');
 		if (!$list.length) return;
 
-		var items = sortDocs(docsState.items);
+		renderGroupTabs();
+		var items = sortDocs(docsState.items).filter(function (doc) {
+			if (!activeGroupId) return true;
+			return doc.groupId === activeGroupId;
+		});
 		$list.empty();
-		$empty.toggleClass('hidden', items.length > 0);
+		$empty.toggleClass('hidden', docsState.items.length > 0);
 
 		items.forEach(function (doc) {
 			var active = doc.id === docsState.activeId;
@@ -2034,9 +2196,13 @@
 				$del.prop('disabled', true).addClass('is-locked').attr('title', 'Unlock before deleting');
 			}
 
+			var $group = $('<button type="button" class="doc-group icon-btn-xs" title="' + groupLabel('assignGroup') + '">▦</button>')
+				.attr('aria-label', groupLabel('assignGroup'));
+
 			var $actions = $('<div class="doc-actions"></div>');
 			$actions.append(
 				$pin,
+				$group,
 				$('<button type="button" class="doc-duplicate icon-btn-xs" title="Duplicate">⧉</button>'),
 				$('<button type="button" class="doc-rename icon-btn-xs" title="Rename">✎</button>'),
 				$del
@@ -2045,6 +2211,11 @@
 			$li.append($open, $actions);
 			$list.append($li);
 		});
+
+		var search = document.getElementById('doc-search');
+		if (search && typeof window.rtlmdFilterDocList === 'function') {
+			window.rtlmdFilterDocList(search.value);
+		}
 	}
 
 	function shouldAutoTitle(doc, opts) {
@@ -2096,6 +2267,7 @@
 		opts = opts || {};
 		docsState.activeId = doc.id;
 		storageSet(ACTIVE_ID_KEY, doc.id);
+		if (!opts.skipRender) window.rtlmdPendingReadScroll = true;
 		if ($editor && $editor.length) {
 			$editor.val(doc.content || '');
 		}
@@ -2135,6 +2307,8 @@
 			content: content || '',
 			pinned: false,
 			snapshots: [],
+			groupId: opts.groupId !== undefined ? (opts.groupId || null) : (activeGroupId || null),
+			readMark: typeof opts.readMark === 'string' ? opts.readMark : '',
 			updatedAt: now,
 			createdAt: now
 		};
@@ -2232,6 +2406,7 @@
 	}
 
 	function ensureDocsBootstrapped(seedContent) {
+		readGroups();
 		var existing = readDocsRaw();
 		if (existing && existing.length) {
 			docsState.items = existing.map(function (d) {
@@ -2244,6 +2419,8 @@
 					titleLocked: !!d.titleLocked,
 					lastSavedToDisk: typeof d.lastSavedToDisk === 'string' ? d.lastSavedToDisk : null,
 					snapshots: Array.isArray(d.snapshots) ? d.snapshots : [],
+					groupId: d.groupId || null,
+					readMark: typeof d.readMark === 'string' ? d.readMark : '',
 					updatedAt: d.updatedAt || Date.now(),
 					createdAt: d.createdAt || d.updatedAt || Date.now()
 				};
@@ -2300,6 +2477,32 @@
 
 		$('#doc-list').on('click', '.doc-open', function () {
 			openDoc($(this).closest('.doc-item').data('id'));
+		});
+
+		$('#doc-groups').on('click', '.doc-group-del', function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			deleteGroup(String($(this).closest('.doc-group-tab').attr('data-id') || ''));
+		});
+
+		$('#doc-groups').on('dblclick', '.doc-group-tab', function (e) {
+			e.preventDefault();
+			var id = String($(this).attr('data-id') || '');
+			if (id) renameGroup(id);
+		});
+
+		$('#doc-groups').on('click', '.doc-group-tab', function (e) {
+			if (e.target.closest && e.target.closest('.doc-group-del')) return;
+			setActiveGroup(String($(this).attr('data-id') || ''));
+		});
+
+		$('#doc-groups').on('click', '.doc-group-add', function () {
+			addGroup();
+		});
+
+		$('#doc-list').on('click', '.doc-group', function (e) {
+			e.stopPropagation();
+			assignDocGroup($(this).closest('.doc-item').data('id'));
 		});
 
 		$('#doc-list').on('click', '.doc-duplicate', function (e) {
@@ -2674,6 +2877,7 @@
 
 	function prepareExportRoot() {
 		var clone = document.getElementById('output').cloneNode(true);
+		stripPreviewChrome(clone);
 		$(clone).find('script').remove();
 		$(clone).find('.code-copy').remove();
 		$(clone).find('[data-cursor-ref]').removeAttr('data-cursor-ref');
@@ -3545,6 +3749,11 @@
 			backupImport: 'Import backup', newFromTemplate: 'New from template', settings: 'Settings',
 			find: 'Find', replace: 'Replace', findNext: 'Next', findPrev: 'Previous', replaceOne: 'Replace',
 			replaceAll: 'Replace all', close: 'Close', toc: 'Contents', wordCount: 'words',
+			allGroups: 'All', addGroup: 'New group', groupNamePrompt: 'Group name:',
+			deleteGroup: 'Delete group', deleteGroupConfirm: 'Delete group "{name}"? Documents stay.',
+			assignGroup: 'Move to group', assignGroupPrompt: 'Move to group (0 = none):',
+			noGroup: 'No group', noGroups: 'Create a group first.',
+			readMark: 'Continue from here', readMarkClear: 'Clear continue mark',
 			charCount: 'chars', readTime: 'min read', readTimeShort: 'm',
 			unsavedDiskLeave: 'This file has unsaved changes on disk. Leave anyway?',
 			saveHint: 'Save to disk (Ctrl+S). A restore point is saved automatically.',
@@ -3567,6 +3776,11 @@
 			backupImport: 'ورود پشتیبان', newFromTemplate: 'سند از قالب', settings: 'تنظیمات',
 			find: 'جستجو', replace: 'جایگزینی', findNext: 'بعدی', findPrev: 'قبلی', replaceOne: 'جایگزین',
 			replaceAll: 'همه', close: 'بستن', toc: 'فهرست', wordCount: 'کلمه',
+			allGroups: 'همه', addGroup: 'گروه جدید', groupNamePrompt: 'نام گروه:',
+			deleteGroup: 'حذف گروه', deleteGroupConfirm: 'گروه «{name}» حذف شود؟ سندها می‌مانند.',
+			assignGroup: 'انتقال به گروه', assignGroupPrompt: 'انتقال به گروه (۰ = بدون گروه):',
+			noGroup: 'بدون گروه', noGroups: 'اول یک گروه بسازید.',
+			readMark: 'ادامه از اینجا', readMarkClear: 'برداشتن علامت ادامه',
 			charCount: 'کاراکتر', readTime: 'دقیقه مطالعه', readTimeShort: 'د',
 			unsavedDiskLeave: 'تغییرات ذخیره‌نشده روی دیسک دارید. خارج شوید؟',
 			saveHint: 'ذخیره روی دیسک (Ctrl+S). نسخهٔ بازیابی خودکار گرفته می‌شود.',
@@ -3926,7 +4140,8 @@
 			li.className = 'toc-l' + h.tagName.slice(1);
 			var a = document.createElement('a');
 			a.href = '#' + h.id;
-			a.textContent = h.textContent;
+			a.textContent = h.getAttribute('data-read-label') || h.textContent;
+			if (h.classList.contains('is-read-mark')) li.classList.add('is-read-mark');
 			a.addEventListener('click', function (e) {
 				e.preventDefault();
 				h.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -3968,6 +4183,106 @@
 		host.innerHTML = '<div class="fm-title">' + t('frontMatter') + '</div><table><tbody>' + rows + '</tbody></table>';
 	}
 
+/* ===== src: app/js/src/extras/35-read-mark.js ===== */
+/* ── 35-read-mark.js ──
+   One continue-reading mark per document, stored as normalized heading text. */
+	function normalizeReadMark(text) {
+		return String(text || '').replace(/\s+/g, ' ').trim();
+	}
+
+	function stripPreviewChrome(root) {
+		if (!root || !root.querySelectorAll) return;
+		var marks = root.querySelectorAll('mark.find-hit');
+		for (var i = marks.length - 1; i >= 0; i--) {
+			var m = marks[i];
+			var parent = m.parentNode;
+			if (!parent) continue;
+			while (m.firstChild) parent.insertBefore(m.firstChild, m);
+			parent.removeChild(m);
+		}
+		var btns = root.querySelectorAll('.read-mark-btn');
+		for (var j = btns.length - 1; j >= 0; j--) {
+			if (btns[j].parentNode) btns[j].parentNode.removeChild(btns[j]);
+		}
+	}
+
+	function decorateReadMarks() {
+		var out = document.getElementById('output');
+		if (!out) return;
+		var doc = api && api.findDoc(api.docsState.activeId);
+		var mark = doc && doc.readMark ? normalizeReadMark(doc.readMark) : '';
+		var stale = out.querySelectorAll('.read-mark-btn');
+		for (var s = 0; s < stale.length; s++) {
+			if (stale[s].parentNode) stale[s].parentNode.removeChild(stale[s]);
+		}
+		var markLabel = typeof window.rtlmdT === 'function' ? window.rtlmdT('readMark') : 'Continue from here';
+		var clearLabel = typeof window.rtlmdT === 'function' ? window.rtlmdT('readMarkClear') : 'Clear continue mark';
+		var heads = out.querySelectorAll('h1, h2, h3, h4');
+		heads.forEach(function (h) {
+			var label = normalizeReadMark(h.getAttribute('data-read-label') || h.textContent);
+			h.setAttribute('data-read-label', label);
+			var on = !!(label && label === mark);
+			h.classList.toggle('is-read-mark', on);
+			var btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'read-mark-btn';
+			btn.setAttribute('contenteditable', 'false');
+			btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+			btn.setAttribute('aria-label', on ? clearLabel : markLabel);
+			btn.title = on ? clearLabel : markLabel;
+			h.insertBefore(btn, h.firstChild);
+		});
+	}
+
+	function toggleReadMark(h) {
+		if (!api || !h) return;
+		var doc = api.findDoc(api.docsState.activeId);
+		if (!doc) return;
+		var label = h.getAttribute('data-read-label') || '';
+		if (!label) return;
+		doc.readMark = normalizeReadMark(doc.readMark) === label ? '' : label;
+		api.writeDocs(api.docsState.items);
+		decorateReadMarks();
+		if (typeof buildTocFromHtml === 'function') buildTocFromHtml();
+	}
+
+	function scrollPendingReadMark() {
+		if (!window.rtlmdPendingReadScroll) return;
+		window.rtlmdPendingReadScroll = false;
+		if (!api) return;
+		var doc = api.findDoc(api.docsState.activeId);
+		if (!doc || !doc.readMark) return;
+		var want = normalizeReadMark(doc.readMark);
+		var out = document.getElementById('output');
+		if (!out) return;
+		var heads = out.querySelectorAll('h1, h2, h3, h4');
+		for (var i = 0; i < heads.length; i++) {
+			if (heads[i].getAttribute('data-read-label') === want) {
+				heads[i].scrollIntoView({ block: 'start' });
+				return;
+			}
+		}
+	}
+
+	function bindReadMarks() {
+		var out = document.getElementById('output');
+		if (!out || out.getAttribute('data-read-mark-bound') === '1') return;
+		out.setAttribute('data-read-mark-bound', '1');
+		out.addEventListener('mousedown', function (e) {
+			var btn = e.target.closest && e.target.closest('.read-mark-btn');
+			if (!btn) return;
+			e.preventDefault();
+			e.stopPropagation();
+		});
+		out.addEventListener('click', function (e) {
+			var btn = e.target.closest && e.target.closest('.read-mark-btn');
+			if (!btn) return;
+			e.preventDefault();
+			e.stopPropagation();
+			toggleReadMark(btn.closest('h1, h2, h3, h4'));
+		});
+	}
+
 /* ===== src: app/js/src/extras/40-find-images.js ===== */
 /* ── 40-find-images.js ──
    Doc-list search filter, image paste/drop, find & replace panel. */
@@ -3982,6 +4297,8 @@
 			li.classList.toggle('hidden-by-search', !show);
 		});
 	}
+
+	window.rtlmdFilterDocList = filterDocList;
 
 	function insertImageMarkdown(dataUrl, alt) {
 		if (!api) return;
@@ -4059,31 +4376,139 @@
 		return out;
 	}
 
-	function applyFindHighlight() {
-		/* selection-based find — no overlay */
+	function clearFindMarks(root) {
+		if (!root) return;
+		var marks = root.querySelectorAll('mark.find-hit');
+		for (var i = marks.length - 1; i >= 0; i--) {
+			var m = marks[i];
+			var parent = m.parentNode;
+			if (!parent) continue;
+			while (m.firstChild) parent.insertBefore(m.firstChild, m);
+			parent.removeChild(m);
+		}
+		if (root.normalize) root.normalize();
 	}
 
-	function runFind(direction) {
-		if (!api) return;
+	function wrapMatchesInNode(node, needle, caseSensitive) {
+		var text = node.nodeValue;
+		if (!text || !needle) return;
+		var hay = caseSensitive ? text : text.toLowerCase();
+		var n = caseSensitive ? needle : needle.toLowerCase();
+		var starts = [];
+		var pos = 0;
+		while (pos <= hay.length) {
+			var at = hay.indexOf(n, pos);
+			if (at === -1) break;
+			starts.push(at);
+			pos = at + n.length;
+		}
+		if (!starts.length) return;
+		var current = node;
+		for (var i = starts.length - 1; i >= 0; i--) {
+			var right = current.splitText(starts[i]);
+			if (right.nodeValue.length > needle.length) right.splitText(needle.length);
+			var mark = document.createElement('mark');
+			mark.className = 'find-hit';
+			right.parentNode.insertBefore(mark, right);
+			mark.appendChild(right);
+		}
+	}
+
+	function paintFindMarks(needle, caseSensitive) {
+		var out = document.getElementById('output');
+		if (!out) return [];
+		clearFindMarks(out);
+		if (!needle) return [];
+		var walker = document.createTreeWalker(out, NodeFilter.SHOW_TEXT, {
+			acceptNode: function (node) {
+				if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
+				var p = node.parentElement;
+				if (!p || p.closest('script,style,button,svg,.katex,.code-copy,.code-lang,.read-mark-btn')) {
+					return NodeFilter.FILTER_REJECT;
+				}
+				return NodeFilter.FILTER_ACCEPT;
+			}
+		});
+		var nodes = [];
+		var textNode;
+		while ((textNode = walker.nextNode())) nodes.push(textNode);
+		nodes.forEach(function (node) {
+			wrapMatchesInNode(node, needle, caseSensitive);
+		});
+		return out.querySelectorAll('mark.find-hit');
+	}
+
+	function editorFindVisible() {
+		var box = document.getElementById('textbox');
+		if (!box) return false;
+		return getComputedStyle(box).display !== 'none';
+	}
+
+	function syncEditorFind(needle, caseSensitive, idx) {
+		if (!api || !editorFindVisible()) return;
 		var ed = api.getEditor();
 		if (!ed || !ed.length) return;
 		var el = ed[0];
-		var needle = (document.getElementById('find-input') || {}).value || '';
-		if (!needle) return;
-		var caseBox = document.getElementById('find-case');
-		var matches = getFindMatches(el.value, needle, caseBox && caseBox.checked);
+		var matches = getFindMatches(el.value, needle, caseSensitive);
 		if (!matches.length) return;
-		if (direction === 'next') findState.idx = (findState.idx + 1) % matches.length;
-		else findState.idx = (findState.idx - 1 + matches.length) % matches.length;
-		var m = matches[findState.idx];
-		el.focus();
+		var m = matches[Math.min(idx, matches.length - 1)];
 		el.setSelectionRange(m.start, m.end);
 		var lineH = parseFloat(getComputedStyle(el).lineHeight) || 20;
 		el.scrollTop = Math.max(0, (el.value.slice(0, m.start).split('\n').length - 3) * lineH);
 	}
 
-	function runReplace(all) {
+	function setFindCount(current, total) {
+		var el = document.getElementById('find-count');
+		if (!el) return;
+		if (total > 0) el.textContent = current + '/' + total;
+		else if (total === 0) el.textContent = '0';
+		else el.textContent = '';
+	}
+
+	function applyFind(direction) {
 		if (!api) return;
+		var needle = (document.getElementById('find-input') || {}).value || '';
+		var caseBox = document.getElementById('find-case');
+		var caseSensitive = !!(caseBox && caseBox.checked);
+		var marks = paintFindMarks(needle, caseSensitive);
+		var count = marks.length;
+		if (!needle) {
+			findState.idx = 0;
+			setFindCount(0, -1);
+			return;
+		}
+		if (!count) {
+			findState.idx = 0;
+			setFindCount(0, 0);
+			return;
+		}
+		if (direction === 'next') findState.idx = (findState.idx + 1) % count;
+		else if (direction === 'prev') findState.idx = (findState.idx - 1 + count) % count;
+		else if (findState.idx >= count) findState.idx = 0;
+		for (var i = 0; i < marks.length; i++) {
+			marks[i].classList.toggle('is-current', i === findState.idx);
+		}
+		if (marks[findState.idx] && marks[findState.idx].scrollIntoView) {
+			marks[findState.idx].scrollIntoView({ block: 'center', inline: 'nearest' });
+		}
+		setFindCount(findState.idx + 1, count);
+		syncEditorFind(needle, caseSensitive, findState.idx);
+	}
+
+	function runFind(direction) {
+		applyFind(direction === 'prev' ? 'prev' : 'next');
+	}
+
+	window.rtlmdRefreshFind = function () {
+		var panel = document.getElementById('find-panel');
+		if (!panel || panel.classList.contains('hidden')) return;
+		var needle = (document.getElementById('find-input') || {}).value || '';
+		if (!needle) return;
+		applyFind('same');
+	};
+
+	function runReplace(all) {
+		if (!api || !editorFindVisible()) return;
 		var ed = api.getEditor();
 		if (!ed || !ed.length) return;
 		var el = ed[0];
@@ -4118,7 +4543,14 @@
 		if (show !== false) {
 			panel.classList.remove('hidden');
 			var input = document.getElementById('find-input');
-			if (input) input.focus();
+			if (input) {
+				input.focus();
+				if (typeof input.select === 'function') input.select();
+			}
+			applyFind('same');
+		} else {
+			clearFindMarks(document.getElementById('output'));
+			setFindCount(0, -1);
 		}
 	}
 
@@ -4137,7 +4569,8 @@
 	var LIVE_EDITABLE_TAGS = { P: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, BLOCKQUOTE: 1 };
 	var LIVE_INLINE_OK = {
 		P: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1,
-		STRONG: 1, B: 1, EM: 1, I: 1, DEL: 1, S: 1, A: 1, CODE: 1, BR: 1, INPUT: 1, BDI: 1, SPAN: 1
+		STRONG: 1, B: 1, EM: 1, I: 1, DEL: 1, S: 1, A: 1, CODE: 1, BR: 1, INPUT: 1, BDI: 1, SPAN: 1,
+		BUTTON: 1, MARK: 1
 	};
 
 	var liveTurndown = null;
@@ -4266,6 +4699,7 @@
 		var wrap = document.createElement('div');
 		var clone = el.cloneNode(true);
 		clone.removeAttribute('contenteditable');
+		stripPreviewChrome(clone);
 		wrap.appendChild(clone);
 		return liveTurndown.turndown(wrap).replace(/\u00a0/g, ' ').replace(/[\u200e\u200f]/g, '').trim();
 	}
@@ -5023,7 +5457,11 @@
 		if (!api) return;
 		var src = api.findDoc(id);
 		if (!src) return;
-		api.createDoc(src.content, (src.title || api.UNTITLED) + ' (copy)', { titleLocked: true });
+		api.createDoc(src.content, (src.title || api.UNTITLED) + ' (copy)', {
+			titleLocked: true,
+			groupId: src.groupId || null,
+			readMark: src.readMark || ''
+		});
 	};
 
 /* ===== src: app/js/src/extras/60-export-word.js ===== */
@@ -5113,7 +5551,8 @@
 		var payload = {
 			version: 1,
 			exportedAt: Date.now(),
-			docs: api.docsState.items
+			docs: api.docsState.items,
+			groups: typeof window.rtlmdGetGroups === 'function' ? window.rtlmdGetGroups() : []
 		};
 		api.downloadFile(JSON.stringify(payload, null, 2), 'markdown-tools-backup.json', 'application/json');
 	}
@@ -5134,10 +5573,15 @@
 					titleLocked: !!d.titleLocked,
 					lastSavedToDisk: typeof d.lastSavedToDisk === 'string' ? d.lastSavedToDisk : null,
 					snapshots: Array.isArray(d.snapshots) ? d.snapshots : [],
+					groupId: d.groupId || null,
+					readMark: typeof d.readMark === 'string' ? d.readMark : '',
 					updatedAt: d.updatedAt || Date.now(),
 					createdAt: d.createdAt || Date.now()
 				};
 			}));
+			if (Array.isArray(data.groups) && typeof window.rtlmdReplaceGroups === 'function') {
+				window.rtlmdReplaceGroups(data.groups);
+			}
 			var first = api.docsState.items[0];
 			if (first) api.loadDocIntoEditor(first);
 			api.renderDocList();
@@ -5256,12 +5700,15 @@
 	function hookRenderPreview() {
 		window.rtlmdAfterPreview = function () {
 			renderFrontMatterBanner();
+			decorateReadMarks();
 			// Always (re)build the TOC list, even when the setting is off —
 			// otherwise the toggle button/panel has nothing to show once re-enabled.
 			buildTocFromHtml();
 			updateWordCount();
 			syncLineNumbers();
 			liveAfterPreview();
+			scrollPendingReadMark();
+			if (typeof window.rtlmdRefreshFind === 'function') window.rtlmdRefreshFind();
 		};
 	}
 
@@ -5279,11 +5726,35 @@
 			var panel = document.getElementById('find-panel');
 			toggleFindPanel(panel && panel.classList.contains('hidden'));
 		});
-		document.getElementById('find-next').addEventListener('click', function () { runFind('next'); });
-		document.getElementById('find-prev').addEventListener('click', function () { runFind('prev'); });
+		document.getElementById('find-next').addEventListener('click', function () { applyFind('next'); });
+		document.getElementById('find-prev').addEventListener('click', function () { applyFind('prev'); });
 		document.getElementById('find-replace-one').addEventListener('click', function () { runReplace(false); });
 		document.getElementById('find-replace-all').addEventListener('click', function () { runReplace(true); });
 		document.getElementById('find-close').addEventListener('click', function () { toggleFindPanel(false); });
+		var findInput = document.getElementById('find-input');
+		if (findInput) {
+			findInput.addEventListener('input', function () {
+				findState.idx = 0;
+				applyFind('same');
+			});
+			findInput.addEventListener('keydown', function (e) {
+				if (e.key === 'Enter') {
+					e.preventDefault();
+					applyFind(e.shiftKey ? 'prev' : 'next');
+				} else if (e.key === 'Escape') {
+					e.preventDefault();
+					toggleFindPanel(false);
+				}
+			});
+		}
+		var findCase = document.getElementById('find-case');
+		if (findCase) {
+			findCase.addEventListener('change', function () {
+				findState.idx = 0;
+				applyFind('same');
+			});
+		}
+		bindReadMarks();
 
 		document.getElementById('doc-search').addEventListener('input', function () {
 			filterDocList(this.value);
@@ -5317,7 +5788,14 @@
 				e.preventDefault();
 				toggleFindPanel(true);
 				var rep = document.getElementById('replace-input');
-				if (rep) rep.focus();
+				if (rep && getComputedStyle(rep).display !== 'none') rep.focus();
+			}
+			if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+				var panel = document.getElementById('find-panel');
+				if (panel && !panel.classList.contains('hidden')) {
+					e.preventDefault();
+					toggleFindPanel(false);
+				}
 			}
 		});
 

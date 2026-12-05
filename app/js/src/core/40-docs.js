@@ -1,6 +1,8 @@
 /* ── 40-docs.js ──
    Document history store, File System Access handles, open/save to disk, list UI, bootstrap. */
 	var docsState = { items: [], activeId: null };
+	var docsGroups = [];
+	var activeGroupId = '';
 
 	function normalizeSourcePath(sourcePath) {
 		if (!sourcePath) return '';
@@ -388,6 +390,160 @@
 		});
 	}
 
+	function groupLabel(key) {
+		return typeof window.rtlmdT === 'function' ? window.rtlmdT(key) : key;
+	}
+
+	function normalizeGroupList(list) {
+		if (!Array.isArray(list)) return [];
+		var out = [];
+		var seen = {};
+		list.forEach(function (g) {
+			if (!g || !g.id || seen[g.id]) return;
+			var name = String(g.name || '').trim().slice(0, 40);
+			if (!name) return;
+			seen[g.id] = 1;
+			out.push({ id: String(g.id), name: name });
+		});
+		return out;
+	}
+
+	function readGroups() {
+		try {
+			docsGroups = normalizeGroupList(JSON.parse(storageGet(GROUPS_KEY, '[]') || '[]'));
+		} catch (e) {
+			docsGroups = [];
+		}
+		activeGroupId = storageGet(ACTIVE_GROUP_KEY, '') || '';
+		if (activeGroupId && !docsGroups.some(function (g) { return g.id === activeGroupId; })) {
+			activeGroupId = '';
+		}
+	}
+
+	function writeGroups() {
+		storageSet(GROUPS_KEY, JSON.stringify(docsGroups));
+		storageSet(ACTIVE_GROUP_KEY, activeGroupId || '');
+	}
+
+	function setActiveGroup(id) {
+		activeGroupId = id || '';
+		writeGroups();
+		renderDocList();
+	}
+
+	function addGroup() {
+		var name = window.prompt(groupLabel('groupNamePrompt'), '');
+		if (name === null) return;
+		name = String(name).trim().slice(0, 40);
+		if (!name) return;
+		docsGroups.push({ id: uid(), name: name });
+		activeGroupId = docsGroups[docsGroups.length - 1].id;
+		writeGroups();
+		renderDocList();
+	}
+
+	function renameGroup(id) {
+		var g = null;
+		for (var i = 0; i < docsGroups.length; i++) {
+			if (docsGroups[i].id === id) g = docsGroups[i];
+		}
+		if (!g) return;
+		var name = window.prompt(groupLabel('groupNamePrompt'), g.name);
+		if (name === null) return;
+		name = String(name).trim().slice(0, 40);
+		if (!name) return;
+		g.name = name;
+		writeGroups();
+		renderGroupTabs();
+	}
+
+	function deleteGroup(id) {
+		var g = null;
+		for (var i = 0; i < docsGroups.length; i++) {
+			if (docsGroups[i].id === id) g = docsGroups[i];
+		}
+		if (!g) return;
+		if (!window.confirm(groupLabel('deleteGroupConfirm').replace('{name}', g.name))) return;
+		docsGroups = docsGroups.filter(function (x) { return x.id !== id; });
+		docsState.items.forEach(function (d) {
+			if (d.groupId === id) d.groupId = null;
+		});
+		if (activeGroupId === id) activeGroupId = '';
+		writeGroups();
+		writeDocs(docsState.items);
+		renderDocList();
+	}
+
+	function assignDocGroup(id) {
+		var doc = findDoc(id);
+		if (!doc) return;
+		if (!docsGroups.length) {
+			window.alert(groupLabel('noGroups'));
+			return;
+		}
+		var lines = ['0. ' + groupLabel('noGroup')];
+		var current = 0;
+		docsGroups.forEach(function (g, i) {
+			lines.push((i + 1) + '. ' + g.name);
+			if (g.id === doc.groupId) current = i + 1;
+		});
+		var pick = window.prompt(groupLabel('assignGroupPrompt') + '\n\n' + lines.join('\n'), String(current));
+		if (pick === null) return;
+		var n = parseInt(pick, 10);
+		if (isNaN(n) || n < 0 || n > docsGroups.length) return;
+		doc.groupId = n === 0 ? null : docsGroups[n - 1].id;
+		writeDocs(docsState.items);
+		renderDocList();
+	}
+
+	function renderGroupTabs() {
+		var host = document.getElementById('doc-groups');
+		if (!host) return;
+		host.innerHTML = '';
+		function addTab(id, name, canDelete) {
+			var btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'doc-group-tab';
+			var on = (!id && !activeGroupId) || id === activeGroupId;
+			if (on) btn.classList.add('is-active');
+			btn.setAttribute('data-id', id);
+			btn.setAttribute('role', 'tab');
+			btn.setAttribute('aria-selected', on ? 'true' : 'false');
+			btn.title = name;
+			var label = document.createElement('span');
+			label.className = 'doc-group-name';
+			label.textContent = name;
+			btn.appendChild(label);
+			if (canDelete && on) {
+				var del = document.createElement('span');
+				del.className = 'doc-group-del';
+				del.setAttribute('aria-label', groupLabel('deleteGroup'));
+				del.title = groupLabel('deleteGroup');
+				del.textContent = '×';
+				btn.appendChild(del);
+			}
+			host.appendChild(btn);
+		}
+		addTab('', groupLabel('allGroups'), false);
+		docsGroups.forEach(function (g) { addTab(g.id, g.name, true); });
+		var add = document.createElement('button');
+		add.type = 'button';
+		add.className = 'doc-group-add';
+		add.title = groupLabel('addGroup');
+		add.setAttribute('aria-label', groupLabel('addGroup'));
+		add.textContent = '+';
+		host.appendChild(add);
+	}
+
+	window.rtlmdGetGroups = function () { return docsGroups; };
+	window.rtlmdReplaceGroups = function (list) {
+		docsGroups = normalizeGroupList(list);
+		if (activeGroupId && !docsGroups.some(function (g) { return g.id === activeGroupId; })) {
+			activeGroupId = '';
+		}
+		writeGroups();
+	};
+
 	function findDoc(id) {
 		for (var i = 0; i < docsState.items.length; i++) {
 			if (docsState.items[i].id === id) return docsState.items[i];
@@ -503,9 +659,13 @@
 		var $empty = $('#doc-empty');
 		if (!$list.length) return;
 
-		var items = sortDocs(docsState.items);
+		renderGroupTabs();
+		var items = sortDocs(docsState.items).filter(function (doc) {
+			if (!activeGroupId) return true;
+			return doc.groupId === activeGroupId;
+		});
 		$list.empty();
-		$empty.toggleClass('hidden', items.length > 0);
+		$empty.toggleClass('hidden', docsState.items.length > 0);
 
 		items.forEach(function (doc) {
 			var active = doc.id === docsState.activeId;
@@ -537,9 +697,13 @@
 				$del.prop('disabled', true).addClass('is-locked').attr('title', 'Unlock before deleting');
 			}
 
+			var $group = $('<button type="button" class="doc-group icon-btn-xs" title="' + groupLabel('assignGroup') + '">▦</button>')
+				.attr('aria-label', groupLabel('assignGroup'));
+
 			var $actions = $('<div class="doc-actions"></div>');
 			$actions.append(
 				$pin,
+				$group,
 				$('<button type="button" class="doc-duplicate icon-btn-xs" title="Duplicate">⧉</button>'),
 				$('<button type="button" class="doc-rename icon-btn-xs" title="Rename">✎</button>'),
 				$del
@@ -548,6 +712,11 @@
 			$li.append($open, $actions);
 			$list.append($li);
 		});
+
+		var search = document.getElementById('doc-search');
+		if (search && typeof window.rtlmdFilterDocList === 'function') {
+			window.rtlmdFilterDocList(search.value);
+		}
 	}
 
 	function shouldAutoTitle(doc, opts) {
@@ -599,6 +768,7 @@
 		opts = opts || {};
 		docsState.activeId = doc.id;
 		storageSet(ACTIVE_ID_KEY, doc.id);
+		if (!opts.skipRender) window.rtlmdPendingReadScroll = true;
 		if ($editor && $editor.length) {
 			$editor.val(doc.content || '');
 		}
@@ -638,6 +808,8 @@
 			content: content || '',
 			pinned: false,
 			snapshots: [],
+			groupId: opts.groupId !== undefined ? (opts.groupId || null) : (activeGroupId || null),
+			readMark: typeof opts.readMark === 'string' ? opts.readMark : '',
 			updatedAt: now,
 			createdAt: now
 		};
@@ -735,6 +907,7 @@
 	}
 
 	function ensureDocsBootstrapped(seedContent) {
+		readGroups();
 		var existing = readDocsRaw();
 		if (existing && existing.length) {
 			docsState.items = existing.map(function (d) {
@@ -747,6 +920,8 @@
 					titleLocked: !!d.titleLocked,
 					lastSavedToDisk: typeof d.lastSavedToDisk === 'string' ? d.lastSavedToDisk : null,
 					snapshots: Array.isArray(d.snapshots) ? d.snapshots : [],
+					groupId: d.groupId || null,
+					readMark: typeof d.readMark === 'string' ? d.readMark : '',
 					updatedAt: d.updatedAt || Date.now(),
 					createdAt: d.createdAt || d.updatedAt || Date.now()
 				};
@@ -803,6 +978,32 @@
 
 		$('#doc-list').on('click', '.doc-open', function () {
 			openDoc($(this).closest('.doc-item').data('id'));
+		});
+
+		$('#doc-groups').on('click', '.doc-group-del', function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			deleteGroup(String($(this).closest('.doc-group-tab').attr('data-id') || ''));
+		});
+
+		$('#doc-groups').on('dblclick', '.doc-group-tab', function (e) {
+			e.preventDefault();
+			var id = String($(this).attr('data-id') || '');
+			if (id) renameGroup(id);
+		});
+
+		$('#doc-groups').on('click', '.doc-group-tab', function (e) {
+			if (e.target.closest && e.target.closest('.doc-group-del')) return;
+			setActiveGroup(String($(this).attr('data-id') || ''));
+		});
+
+		$('#doc-groups').on('click', '.doc-group-add', function () {
+			addGroup();
+		});
+
+		$('#doc-list').on('click', '.doc-group', function (e) {
+			e.stopPropagation();
+			assignDocGroup($(this).closest('.doc-item').data('id'));
 		});
 
 		$('#doc-list').on('click', '.doc-duplicate', function (e) {

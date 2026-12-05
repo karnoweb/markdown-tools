@@ -12,7 +12,8 @@
 	var LIVE_EDITABLE_TAGS = { P: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, BLOCKQUOTE: 1 };
 	var LIVE_INLINE_OK = {
 		P: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1,
-		STRONG: 1, B: 1, EM: 1, I: 1, DEL: 1, S: 1, A: 1, CODE: 1, BR: 1, INPUT: 1, BDI: 1, SPAN: 1
+		STRONG: 1, B: 1, EM: 1, I: 1, DEL: 1, S: 1, A: 1, CODE: 1, BR: 1, INPUT: 1, BDI: 1, SPAN: 1,
+		BUTTON: 1, MARK: 1
 	};
 
 	var liveTurndown = null;
@@ -141,6 +142,7 @@
 		var wrap = document.createElement('div');
 		var clone = el.cloneNode(true);
 		clone.removeAttribute('contenteditable');
+		stripPreviewChrome(clone);
 		wrap.appendChild(clone);
 		return liveTurndown.turndown(wrap).replace(/\u00a0/g, ' ').replace(/[\u200e\u200f]/g, '').trim();
 	}

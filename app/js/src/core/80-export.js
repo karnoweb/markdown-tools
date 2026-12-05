@@ -55,6 +55,7 @@
 
 	function prepareExportRoot() {
 		var clone = document.getElementById('output').cloneNode(true);
+		stripPreviewChrome(clone);
 		$(clone).find('script').remove();
 		$(clone).find('.code-copy').remove();
 		$(clone).find('[data-cursor-ref]').removeAttr('data-cursor-ref');

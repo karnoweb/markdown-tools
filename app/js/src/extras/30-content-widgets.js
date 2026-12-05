@@ -80,7 +80,8 @@
 			li.className = 'toc-l' + h.tagName.slice(1);
 			var a = document.createElement('a');
 			a.href = '#' + h.id;
-			a.textContent = h.textContent;
+			a.textContent = h.getAttribute('data-read-label') || h.textContent;
+			if (h.classList.contains('is-read-mark')) li.classList.add('is-read-mark');
 			a.addEventListener('click', function (e) {
 				e.preventDefault();
 				h.scrollIntoView({ behavior: 'smooth', block: 'start' });

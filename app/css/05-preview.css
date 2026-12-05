@@ -40,6 +40,61 @@
   border-bottom: 1px solid oklch(var(--b3));
 }
 
+.markdown-body .read-mark-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05em;
+  height: 1.05em;
+  margin-inline-end: 0.35em;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: oklch(var(--bc) / 0.38);
+  vertical-align: 0.08em;
+  cursor: pointer;
+}
+
+.markdown-body .read-mark-btn::before {
+  content: "";
+  width: 0.48em;
+  height: 0.48em;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.markdown-body .read-mark-btn:hover,
+.markdown-body .is-read-mark > .read-mark-btn {
+  color: oklch(var(--p));
+}
+
+.markdown-body .is-read-mark > .read-mark-btn::before {
+  background: currentColor;
+}
+
+.markdown-body .is-read-mark {
+  background: oklch(var(--p) / 0.1);
+  border-radius: 0.25rem;
+}
+
+.toc-list li.is-read-mark > a {
+  font-weight: 700;
+  color: oklch(var(--p));
+}
+
+mark.find-hit {
+  background: oklch(0.9 0.14 95);
+  color: oklch(0.28 0.03 95);
+  padding: 0 0.05em;
+  border-radius: 0.12em;
+}
+
+mark.find-hit.is-current {
+  background: oklch(0.72 0.16 55);
+  color: oklch(0.2 0.03 55);
+}
+
 .markdown-body h3 { font-size: 1.22em; }
 .markdown-body h4 { font-size: 1.08em; }
 .markdown-body h5 { font-size: 1em; }
