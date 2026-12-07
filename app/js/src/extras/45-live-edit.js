@@ -836,7 +836,7 @@
 		mode = normalizeViewMode(mode);
 		storageSet(VIEW_MODE_KEY, mode);
 		document.body.classList.toggle('live-mode', mode === 'live');
-		var sel = document.getElementById('set-viewmode');
+		var sel = document.getElementById('header-viewmode');
 		if (sel) sel.value = mode;
 		liveBindEvents();
 		if (mode === 'live') {

@@ -385,9 +385,6 @@
 	function setScrollSync(on) {
 		scrollSyncOn = !!on;
 		$('#scroll-sync-toggle').prop('checked', scrollSyncOn);
-		$('#scroll-sync-toggle').closest('label')
-			.attr('title', scrollSyncOn ? 'Scroll sync ON — editor and preview scroll together (click to turn off)' : 'Scroll sync OFF — click to make editor and preview scroll together')
-			.toggleClass('btn-active', scrollSyncOn);
 		storageSet(SCROLL_SYNC_KEY, scrollSyncOn ? '1' : '0');
 		if (scrollSyncOn) {
 			refreshScrollMaps();

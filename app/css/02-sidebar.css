@@ -233,11 +233,8 @@ html.sidebar-collapsed .sidebar {
 
 .doc-actions {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0.2rem 0.25rem 0.2rem 0;
-  opacity: 0;
-  transition: opacity 0.15s ease;
+  align-items: center;
+  padding-inline-end: 0.15rem;
 }
 
 .doc-item:hover .doc-actions,

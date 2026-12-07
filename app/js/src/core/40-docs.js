@@ -1046,13 +1046,16 @@
 				.attr('aria-label', groupLabel('assignGroup'));
 
 			var $actions = $('<div class="doc-actions"></div>');
-			$actions.append(
-				$pin,
-				$group,
-				$('<button type="button" class="doc-duplicate icon-btn-xs" title="Duplicate">⧉</button>'),
-				$('<button type="button" class="doc-rename icon-btn-xs" title="Rename">✎</button>'),
-				$del
+			var $menu = $('<details class="more-menu doc-more"><summary class="icon-btn-xs">⋯</summary><div class="more-menu-panel"></div></details>');
+			$menu.find('summary').attr('aria-label', groupLabel('more'));
+			$menu.find('.more-menu-panel').append(
+				$pin.text('').append(document.createTextNode(doc.pinned ? groupLabel('unlockDoc') : groupLabel('lockDoc'))).addClass('more-menu-item'),
+				$group.text(groupLabel('assignGroup')).addClass('more-menu-item'),
+				$('<button type="button" class="doc-duplicate more-menu-item"></button>').text(groupLabel('duplicate')),
+				$('<button type="button" class="doc-rename more-menu-item"></button>').text(groupLabel('renameDoc')),
+				$del.text(groupLabel('deleteDoc')).addClass('more-menu-item')
 			);
+			$actions.append($menu);
 
 			$li.append($open, $actions);
 			$list.append($li);
@@ -1309,6 +1312,37 @@
 		if (activeFolderId) rescanFolder(activeFolderId);
 	}
 
+	function deleteUnlockedDocs() {
+		var removing = docsState.items.filter(function (d) { return !d.pinned; });
+		if (!removing.length) return;
+		var msg = groupLabel('deleteUnlockedConfirm').replace('{n}', String(removing.length));
+		if (!window.confirm(msg)) return;
+		removing.forEach(function (d) {
+			delete fileHandlesByDocId[d.id];
+			deleteFileHandleRecord(d.id);
+		});
+		var items = docsState.items.filter(function (d) { return d.pinned; });
+		var activeGone = !items.some(function (d) { return d.id === docsState.activeId; });
+		if (!items.length) {
+			var now = Date.now();
+			items = [{
+				id: uid(),
+				title: UNTITLED,
+				content: '',
+				pinned: false,
+				snapshots: [],
+				groupId: null,
+				readMark: '',
+				updatedAt: now,
+				createdAt: now
+			}];
+			activeGone = true;
+		}
+		writeDocs(items);
+		if (activeGone) loadDocIntoEditor(items[0]);
+		else renderDocList();
+	}
+
 	function bindDocsUi() {
 		$('#doc-new').on('click', function () {
 			if (!confirmLeaveIfDiskDirty()) return;
@@ -1318,6 +1352,10 @@
 		$('#doc-open').on('click', function () {
 			if (!confirmLeaveIfDiskDirty()) return;
 			openMarkdownFromDisk();
+		});
+
+		$('#doc-delete-unlocked').on('click', function () {
+			deleteUnlockedDocs();
 		});
 
 		$('#doc-save').on('click', function () {

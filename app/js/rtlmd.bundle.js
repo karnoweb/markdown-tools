@@ -1435,9 +1435,6 @@
 	function setScrollSync(on) {
 		scrollSyncOn = !!on;
 		$('#scroll-sync-toggle').prop('checked', scrollSyncOn);
-		$('#scroll-sync-toggle').closest('label')
-			.attr('title', scrollSyncOn ? 'Scroll sync ON — editor and preview scroll together (click to turn off)' : 'Scroll sync OFF — click to make editor and preview scroll together')
-			.toggleClass('btn-active', scrollSyncOn);
 		storageSet(SCROLL_SYNC_KEY, scrollSyncOn ? '1' : '0');
 		if (scrollSyncOn) {
 			refreshScrollMaps();
@@ -2547,13 +2544,16 @@
 				.attr('aria-label', groupLabel('assignGroup'));
 
 			var $actions = $('<div class="doc-actions"></div>');
-			$actions.append(
-				$pin,
-				$group,
-				$('<button type="button" class="doc-duplicate icon-btn-xs" title="Duplicate">⧉</button>'),
-				$('<button type="button" class="doc-rename icon-btn-xs" title="Rename">✎</button>'),
-				$del
+			var $menu = $('<details class="more-menu doc-more"><summary class="icon-btn-xs">⋯</summary><div class="more-menu-panel"></div></details>');
+			$menu.find('summary').attr('aria-label', groupLabel('more'));
+			$menu.find('.more-menu-panel').append(
+				$pin.text('').append(document.createTextNode(doc.pinned ? groupLabel('unlockDoc') : groupLabel('lockDoc'))).addClass('more-menu-item'),
+				$group.text(groupLabel('assignGroup')).addClass('more-menu-item'),
+				$('<button type="button" class="doc-duplicate more-menu-item"></button>').text(groupLabel('duplicate')),
+				$('<button type="button" class="doc-rename more-menu-item"></button>').text(groupLabel('renameDoc')),
+				$del.text(groupLabel('deleteDoc')).addClass('more-menu-item')
 			);
+			$actions.append($menu);
 
 			$li.append($open, $actions);
 			$list.append($li);
@@ -2810,6 +2810,37 @@
 		if (activeFolderId) rescanFolder(activeFolderId);
 	}
 
+	function deleteUnlockedDocs() {
+		var removing = docsState.items.filter(function (d) { return !d.pinned; });
+		if (!removing.length) return;
+		var msg = groupLabel('deleteUnlockedConfirm').replace('{n}', String(removing.length));
+		if (!window.confirm(msg)) return;
+		removing.forEach(function (d) {
+			delete fileHandlesByDocId[d.id];
+			deleteFileHandleRecord(d.id);
+		});
+		var items = docsState.items.filter(function (d) { return d.pinned; });
+		var activeGone = !items.some(function (d) { return d.id === docsState.activeId; });
+		if (!items.length) {
+			var now = Date.now();
+			items = [{
+				id: uid(),
+				title: UNTITLED,
+				content: '',
+				pinned: false,
+				snapshots: [],
+				groupId: null,
+				readMark: '',
+				updatedAt: now,
+				createdAt: now
+			}];
+			activeGone = true;
+		}
+		writeDocs(items);
+		if (activeGone) loadDocIntoEditor(items[0]);
+		else renderDocList();
+	}
+
 	function bindDocsUi() {
 		$('#doc-new').on('click', function () {
 			if (!confirmLeaveIfDiskDirty()) return;
@@ -2819,6 +2850,10 @@
 		$('#doc-open').on('click', function () {
 			if (!confirmLeaveIfDiskDirty()) return;
 			openMarkdownFromDisk();
+		});
+
+		$('#doc-delete-unlocked').on('click', function () {
+			deleteUnlockedDocs();
 		});
 
 		$('#doc-save').on('click', function () {
@@ -4178,6 +4213,11 @@
 			restoreHint: 'Roll back to a previous version (from save history). Pick from the list.',
 			snapshotLocked: 'This document is locked — unlock it to take a snapshot.',
 			duplicate: 'Duplicate', openFile: 'Open file', newDoc: 'New document', save: 'Save',
+			more: 'More', export: 'Export', templates: 'Templates', templateNew: 'New template',
+			templateNamePrompt: 'Template name:', scrollSync: 'Scroll sync',
+			deleteUnlocked: 'Delete all except locked',
+			deleteUnlockedConfirm: 'Delete {n} unlocked documents? Locked documents stay.',
+			lockDoc: 'Lock', unlockDoc: 'Unlock', renameDoc: 'Rename', deleteDoc: 'Delete',
 			exportDocx: 'Word (.docx)', frontMatter: 'Metadata',
 			wordExportFailed: 'Word export failed. Please try again.',
 			storageFullWarning: 'Browser storage is full — this change was NOT saved. Delete old documents or large pasted images, or export a backup, then try again.'
@@ -4209,6 +4249,11 @@
 			restoreHint: 'برگشت به نسخهٔ قبلی (تاریخچهٔ ذخیره). از فهرست انتخاب کنید.',
 			snapshotLocked: 'این سند قفل است — برای گرفتن نسخه ابتدا قفل را باز کنید.',
 			duplicate: 'کپی', openFile: 'باز کردن فایل', newDoc: 'سند جدید', save: 'ذخیره',
+			more: 'بیشتر', export: 'خروجی', templates: 'قالب‌ها', templateNew: 'قالب جدید',
+			templateNamePrompt: 'نام قالب:', scrollSync: 'همگام‌سازی اسکرول',
+			deleteUnlocked: 'حذف همه به‌جز قفل‌شده‌ها',
+			deleteUnlockedConfirm: '{n} سند قفل‌نشده حذف شود؟ سندهای قفل‌شده می‌مانند.',
+			lockDoc: 'قفل', unlockDoc: 'باز کردن قفل', renameDoc: 'تغییر نام', deleteDoc: 'حذف',
 			exportDocx: 'Word (.docx)', frontMatter: 'متادیتا',
 			wordExportFailed: 'خروجی Word ناموفق بود. لطفاً دوباره تلاش کنید.',
 			storageFullWarning: 'فضای ذخیره‌سازی مرورگر پر است — این تغییر ذخیره نشد. چند سند قدیمی یا تصویر بزرگ چسبانده‌شده را حذف کنید یا یک پشتیبان خروجی بگیرید و دوباره تلاش کنید.'
@@ -5809,7 +5854,7 @@
 		mode = normalizeViewMode(mode);
 		storageSet(VIEW_MODE_KEY, mode);
 		document.body.classList.toggle('live-mode', mode === 'live');
-		var sel = document.getElementById('set-viewmode');
+		var sel = document.getElementById('header-viewmode');
 		if (sel) sel.value = mode;
 		liveBindEvents();
 		if (mode === 'live') {
@@ -6074,7 +6119,6 @@
 		dlg.querySelector('#set-autosave').checked = storageGet(AUTOSAVE_KEY, '0') === '1';
 		dlg.querySelector('#set-linenum').checked = storageGet(LINE_NUM_KEY, '0') === '1';
 		dlg.querySelector('#set-toc').checked = storageGet(TOC_KEY, '1') !== '0';
-		dlg.querySelector('#set-viewmode').value = normalizeViewMode(storageGet(VIEW_MODE_KEY, 'split'));
 		dlg.showModal();
 	}
 
@@ -6091,7 +6135,6 @@
 		setupAutosave();
 		syncLineNumbers();
 		syncTocVisibility();
-		applyViewMode(dlg.querySelector('#set-viewmode').value);
 		dlg.close();
 	}
 
@@ -6169,12 +6212,21 @@
 			e.target.value = '';
 		});
 
-		document.getElementById('doc-template').addEventListener('change', function () {
-			var key = this.value;
-			if (!key || !api) return;
-			api.createDoc(TEMPLATES[key] || TEMPLATES.blank, null, {});
-			this.value = '';
+		document.getElementById('sidebar-more').addEventListener('click', function (e) {
+			var btn = e.target.closest('[data-template]');
+			if (!btn || !api) return;
+			api.createDoc(TEMPLATES[btn.getAttribute('data-template')] || TEMPLATES.blank, null, {});
 		});
+		document.getElementById('doc-template-new').addEventListener('click', saveUserTemplate);
+		renderUserTemplates();
+
+		var viewSel = document.getElementById('header-viewmode');
+		if (viewSel) {
+			viewSel.addEventListener('change', function () {
+				applyViewMode(viewSel.value);
+			});
+		}
+		bindMoreMenus();
 
 		document.getElementById('btn-copy-doc').addEventListener('click', copyActiveDocument);
 		document.getElementById('btn-clear').addEventListener('click', clearActiveDocument);
@@ -6214,6 +6266,80 @@
 				if (api) api.onEditorChange();
 			});
 		}
+	}
+
+	function readUserTemplates() {
+		try {
+			var list = JSON.parse(storageGet('rtlmd-user-templates', '[]'));
+			return Array.isArray(list) ? list : [];
+		} catch (e) {
+			return [];
+		}
+	}
+
+	function renderUserTemplates() {
+		var host = document.getElementById('user-template-list');
+		if (!host) return;
+		host.innerHTML = '';
+		readUserTemplates().forEach(function (tpl) {
+			var btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'more-menu-item';
+			btn.textContent = tpl.name || t('templateNew');
+			btn.addEventListener('click', function () {
+				if (!api) return;
+				api.createDoc(tpl.content || '', tpl.name || null, {});
+			});
+			host.appendChild(btn);
+		});
+	}
+
+	function saveUserTemplate() {
+		if (!api) return;
+		var name = window.prompt(t('templateNamePrompt'), '');
+		if (name === null) return;
+		name = String(name).trim().slice(0, 40);
+		if (!name) return;
+		api.persistActiveFromEditor({ silentList: true });
+		var ed = api.getEditor();
+		var content = ed && ed.length ? ed.val() : '';
+		var list = readUserTemplates();
+		list.push({ id: api.uid(), name: name, content: content });
+		storageSet('rtlmd-user-templates', JSON.stringify(list));
+		renderUserTemplates();
+	}
+
+	function placeMoreMenu(menu) {
+		var panel = menu.querySelector('.more-menu-panel');
+		var sum = menu.querySelector('summary');
+		if (!panel || !sum) return;
+		var rect = sum.getBoundingClientRect();
+		var width = Math.max(panel.offsetWidth, 184);
+		var left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+		panel.style.left = left + 'px';
+		panel.style.top = (rect.bottom + 4) + 'px';
+		var height = panel.offsetHeight;
+		if (rect.bottom + 4 + height > window.innerHeight - 8) {
+			panel.style.top = Math.max(8, rect.top - height - 4) + 'px';
+		}
+	}
+
+	function bindMoreMenus() {
+		document.addEventListener('toggle', function (e) {
+			var menu = e.target;
+			if (!menu.classList || !menu.classList.contains('more-menu')) return;
+			if (!menu.open) return;
+			document.querySelectorAll('details.more-menu[open]').forEach(function (other) {
+				if (other !== menu) other.removeAttribute('open');
+			});
+			placeMoreMenu(menu);
+		}, true);
+		document.addEventListener('click', function (e) {
+			if (e.target.closest('details.more-menu')) return;
+			document.querySelectorAll('details.more-menu[open]').forEach(function (menu) {
+				menu.removeAttribute('open');
+			});
+		});
 	}
 
 	window.rtlmdOnDiskSaved = function (doc) {

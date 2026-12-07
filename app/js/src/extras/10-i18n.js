@@ -28,6 +28,11 @@
 			restoreHint: 'Roll back to a previous version (from save history). Pick from the list.',
 			snapshotLocked: 'This document is locked — unlock it to take a snapshot.',
 			duplicate: 'Duplicate', openFile: 'Open file', newDoc: 'New document', save: 'Save',
+			more: 'More', export: 'Export', templates: 'Templates', templateNew: 'New template',
+			templateNamePrompt: 'Template name:', scrollSync: 'Scroll sync',
+			deleteUnlocked: 'Delete all except locked',
+			deleteUnlockedConfirm: 'Delete {n} unlocked documents? Locked documents stay.',
+			lockDoc: 'Lock', unlockDoc: 'Unlock', renameDoc: 'Rename', deleteDoc: 'Delete',
 			exportDocx: 'Word (.docx)', frontMatter: 'Metadata',
 			wordExportFailed: 'Word export failed. Please try again.',
 			storageFullWarning: 'Browser storage is full — this change was NOT saved. Delete old documents or large pasted images, or export a backup, then try again.'
@@ -59,6 +64,11 @@
 			restoreHint: 'برگشت به نسخهٔ قبلی (تاریخچهٔ ذخیره). از فهرست انتخاب کنید.',
 			snapshotLocked: 'این سند قفل است — برای گرفتن نسخه ابتدا قفل را باز کنید.',
 			duplicate: 'کپی', openFile: 'باز کردن فایل', newDoc: 'سند جدید', save: 'ذخیره',
+			more: 'بیشتر', export: 'خروجی', templates: 'قالب‌ها', templateNew: 'قالب جدید',
+			templateNamePrompt: 'نام قالب:', scrollSync: 'همگام‌سازی اسکرول',
+			deleteUnlocked: 'حذف همه به‌جز قفل‌شده‌ها',
+			deleteUnlockedConfirm: '{n} سند قفل‌نشده حذف شود؟ سندهای قفل‌شده می‌مانند.',
+			lockDoc: 'قفل', unlockDoc: 'باز کردن قفل', renameDoc: 'تغییر نام', deleteDoc: 'حذف',
 			exportDocx: 'Word (.docx)', frontMatter: 'متادیتا',
 			wordExportFailed: 'خروجی Word ناموفق بود. لطفاً دوباره تلاش کنید.',
 			storageFullWarning: 'فضای ذخیره‌سازی مرورگر پر است — این تغییر ذخیره نشد. چند سند قدیمی یا تصویر بزرگ چسبانده‌شده را حذف کنید یا یک پشتیبان خروجی بگیرید و دوباره تلاش کنید.'

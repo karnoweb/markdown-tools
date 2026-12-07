@@ -21,7 +21,7 @@
 		<script>
 		(function () {
 			/* Bump RTLMD_ASSET_VER when CSS/JS changes (same ?v= on all app stylesheets + bundle). */
-			window.RTLMD_ASSET_VER = '18';
+			window.RTLMD_ASSET_VER = '20';
 			var PREFS_VER = '3';
 			try {
 				if (localStorage.getItem('rtlmd-prefs-ver') !== PREFS_VER) {
@@ -59,15 +59,15 @@
 		<link id="prism-theme" href="assets/vendor/prism/themes/prism-tomorrow.min.css" rel="stylesheet">
 		<link href="assets/vendor/tailwind.css" rel="stylesheet">
 		<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
-		<link rel="stylesheet" href="app/css/00-tokens-base.css?v=18">
-		<link rel="stylesheet" href="app/css/01-appbar.css?v=18">
-		<link rel="stylesheet" href="app/css/02-sidebar.css?v=18">
-		<link rel="stylesheet" href="app/css/03-editor.css?v=18">
-		<link rel="stylesheet" href="app/css/04-fullview.css?v=18">
-		<link rel="stylesheet" href="app/css/05-preview.css?v=18">
-		<link rel="stylesheet" href="app/css/06-responsive.css?v=18">
-		<link rel="stylesheet" href="app/css/07-components.css?v=18">
-		<link rel="stylesheet" href="app/css/08-settings.css?v=18">
+		<link rel="stylesheet" href="app/css/00-tokens-base.css?v=20">
+		<link rel="stylesheet" href="app/css/01-appbar.css?v=20">
+		<link rel="stylesheet" href="app/css/02-sidebar.css?v=20">
+		<link rel="stylesheet" href="app/css/03-editor.css?v=20">
+		<link rel="stylesheet" href="app/css/04-fullview.css?v=20">
+		<link rel="stylesheet" href="app/css/05-preview.css?v=20">
+		<link rel="stylesheet" href="app/css/06-responsive.css?v=20">
+		<link rel="stylesheet" href="app/css/07-components.css?v=20">
+		<link rel="stylesheet" href="app/css/08-settings.css?v=20">
 	</head>
 	<body>
 		<header id="header" class="app-bar">
@@ -139,10 +139,12 @@
 					<svg class="swap-off w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
 				</label>
 
-				<label class="swap icon-btn" title="Scroll sync OFF — click to make editor and preview scroll together">
-					<input type="checkbox" id="scroll-sync-toggle" aria-label="Sync editor and preview scroll">
-					<svg class="swap-on w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 4v16M15 4v16M6 8l3-3 3 3M12 8l3-3 3 3M6 16l3 3 3-3M12 16l3 3 3-3M10 12h4"/></svg>
-					<svg class="swap-off w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 4v16M15 4v16M6 8l3-3 3 3M12 8l3-3 3 3M6 16l3 3 3-3M12 16l3 3 3-3"/></svg>
+				<label class="viewmode-wrap" for="header-viewmode" data-i18n-title="viewMode" title="View mode">
+					<span class="sr-only" data-i18n="viewMode">View mode</span>
+					<select id="header-viewmode" class="select select-sm select-bordered" aria-label="View mode">
+						<option value="split" data-i18n="viewModeSplit">Split</option>
+						<option value="live" data-i18n="viewModeLive">Live</option>
+					</select>
 				</label>
 
 				<label class="palette-wrap" for="palette-select" title="Color palette">
@@ -197,14 +199,27 @@
 				<div class="sidebar-head">
 					<span class="sidebar-title" data-i18n="files">Files</span>
 					<div class="sidebar-head-actions">
-						<button type="button" id="doc-open-folder" class="icon-btn-xs" data-i18n-title="openFolder" title="Open folder" aria-label="Open folder">📁</button>
-						<button type="button" id="doc-backup-export" class="icon-btn-xs" data-i18n-title="backupExport" title="Export backup" aria-label="Export backup">⤓</button>
-						<label class="icon-btn-xs backup-import-label" data-i18n-title="backupImport" title="Import backup" aria-label="Import backup">
-							⤒<input type="file" id="doc-backup-import" class="sr-only" accept="application/json,.json">
-						</label>
-						<button type="button" id="doc-open" class="icon-btn-xs doc-open-btn" title="Open Markdown file" aria-label="Open Markdown file">
-							<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9l-2-2H5a2 2 0 00-2 2v7a2 2 0 002 2z"/></svg>
-						</button>
+						<details class="more-menu" id="sidebar-more">
+							<summary class="icon-btn-xs" data-i18n-title="more" title="More" aria-label="More">⋯</summary>
+							<div class="more-menu-panel">
+								<button type="button" id="doc-open-folder" class="more-menu-item" data-i18n="openFolder">Open folder</button>
+								<button type="button" id="doc-backup-export" class="more-menu-item" data-i18n="backupExport">Export backup</button>
+								<label class="more-menu-item backup-import-label">
+									<span data-i18n="backupImport">Import backup</span>
+									<input type="file" id="doc-backup-import" class="sr-only" accept="application/json,.json">
+								</label>
+								<button type="button" id="doc-open" class="more-menu-item" data-i18n="openFile">Open file</button>
+								<button type="button" id="doc-delete-unlocked" class="more-menu-item" data-i18n="deleteUnlocked">Delete all except locked</button>
+								<div class="more-menu-label" data-i18n="templates">Templates</div>
+								<button type="button" class="more-menu-item" data-template="blank" data-i18n="templateBlank">Blank</button>
+								<button type="button" class="more-menu-item" data-template="note" data-i18n="templateNote">Note</button>
+								<button type="button" class="more-menu-item" data-template="meeting" data-i18n="templateMeeting">Meeting</button>
+								<button type="button" class="more-menu-item" data-template="readme" data-i18n="templateReadme">README</button>
+								<button type="button" class="more-menu-item" data-template="report" data-i18n="templateReport">Report</button>
+								<div id="user-template-list"></div>
+								<button type="button" id="doc-template-new" class="more-menu-item" data-i18n="templateNew">New template</button>
+							</div>
+						</details>
 						<button type="button" id="doc-new" class="icon-btn-xs doc-new-btn" title="New document" aria-label="New document">
 							<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14M5 12h14"/></svg>
 						</button>
@@ -213,14 +228,6 @@
 				</div>
 				<div class="sidebar-tools">
 					<input type="search" id="doc-search" class="input input-sm input-bordered w-full" data-i18n-placeholder="searchDocs" placeholder="Search documents…" autocomplete="off">
-					<select id="doc-template" class="select select-sm select-bordered w-full" aria-label="Template">
-						<option value="" data-i18n="newFromTemplate">New from template</option>
-						<option value="blank" data-i18n="templateBlank">Blank</option>
-						<option value="note" data-i18n="templateNote">Note</option>
-						<option value="meeting" data-i18n="templateMeeting">Meeting</option>
-						<option value="readme" data-i18n="templateReadme">README</option>
-						<option value="report" data-i18n="templateReport">Report</option>
-					</select>
 				</div>
 				<div id="doc-groups" class="doc-groups" role="tablist" aria-label="Groups"></div>
 				<ul id="doc-list" class="doc-list" role="list"></ul>
@@ -284,13 +291,16 @@
 							</span>
 						</span>
 						<span id="live-hint" class="live-hint hidden" role="status"></span>
-						<div class="export-actions" role="group" aria-label="Export">
-							<button type="button" class="btn btn-xs btn-ghost" data-export="html" title="Download HTML">HTML</button>
-							<button type="button" class="btn btn-xs btn-ghost" data-export="markdown" title="Download Markdown">Markdown</button>
-							<button type="button" class="btn btn-xs btn-ghost" data-export="pdf" title="Print or save as PDF">PDF</button>
-							<button type="button" class="btn btn-xs btn-ghost" data-export="image" title="Download PNG (high resolution)">Image</button>
-							<button type="button" class="btn btn-xs btn-ghost" data-export="docx" title="Download Word document (.docx)" data-i18n="exportDocx">Word (.docx)</button>
-						</div>
+						<details class="more-menu export-more">
+							<summary class="icon-btn-xs" data-i18n-title="export" title="Export" aria-label="Export">⋯</summary>
+							<div class="more-menu-panel">
+								<button type="button" class="more-menu-item" data-export="html" title="Download HTML">HTML</button>
+								<button type="button" class="more-menu-item" data-export="markdown" title="Download Markdown">Markdown</button>
+								<button type="button" class="more-menu-item" data-export="pdf" title="Print or save as PDF">PDF</button>
+								<button type="button" class="more-menu-item" data-export="image" title="Download PNG (high resolution)">Image</button>
+								<button type="button" class="more-menu-item" data-export="docx" title="Download Word document (.docx)" data-i18n="exportDocx">Word (.docx)</button>
+							</div>
+						</details>
 					</div>
 					<div id="find-panel" class="find-panel hidden" role="search">
 						<label class="sr-only" for="find-input">Find</label>
@@ -358,13 +368,7 @@
 						<option value="en" data-i18n="langEn">English</option>
 					</select>
 				</label>
-				<label class="settings-row">
-					<span data-i18n="viewMode">View mode</span>
-					<select id="set-viewmode" class="select select-sm select-bordered">
-						<option value="split" data-i18n="viewModeSplit">Split (editor + preview)</option>
-						<option value="live" data-i18n="viewModeLive">Live (edit the preview directly)</option>
-					</select>
-				</label>
+				<label class="settings-row"><input type="checkbox" id="scroll-sync-toggle"> <span data-i18n="scrollSync">Scroll sync</span></label>
 				<label class="settings-row"><input type="checkbox" id="set-spell"> <span data-i18n="spellcheck">Spellcheck</span></label>
 				<label class="settings-row"><input type="checkbox" id="set-autosave"> <span data-i18n="autosaveDisk">Autosave to disk</span></label>
 				<label class="settings-row"><input type="checkbox" id="set-linenum"> <span data-i18n="lineNumbers">Line numbers</span></label>
@@ -392,6 +396,6 @@
 		<script src="assets/vendor/mermaid/mermaid.min.js"></script>
 		<script src="assets/vendor/html-to-image/html-to-image.js"></script>
 		<script src="assets/vendor/katex/katex.min.js"></script>
-		<script src="app/js/rtlmd.bundle.js?v=18"></script>
+		<script src="app/js/rtlmd.bundle.js?v=20"></script>
 	</body>
 </html>
