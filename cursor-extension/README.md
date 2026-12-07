@@ -1,11 +1,11 @@
 # نصب Markdown Tools در Cursor
 
-پیش‌نمایش تمام‌صفحهٔ مارک‌داون (بدون هدر و فوتر، با دکمه‌های خروجی HTML / Markdown / PDF / Image / Word) داخل Cursor.
+پیش‌نمایش فقط‌خواندنی مارک‌داون داخل Cursor. سند نشان داده می‌شود، با راست‌به‌چپ / چپ‌به‌راست، روشن/تیره، و تنظیمات ظاهر (فونت، اندازه، تم).
 
 اکستنشن باید کنار خودِ برنامه بماند. فایل‌های `index.html` و `app` و `assets` را از پوشهٔ پروژه می‌خواند. کپی کردنِ تنها پوشهٔ `cursor-extension` کافی نیست.
 
 شناسه: `karnoweb.rtlmd`  
-نسخه: `1.19.0` (همان `"version"` داخل `cursor-extension/package.json`)
+نسخه: `1.20.0` (همان `"version"` داخل `cursor-extension/package.json`)
 
 ## ۱. پیش‌نیاز
 
@@ -21,31 +21,31 @@
 Windows، در PowerShell:
 
 ```powershell
-cmd /c rmdir "%USERPROFILE%\.cursor\extensions\karnoweb.rtlmd-1.19.0"
+cmd /c rmdir "%USERPROFILE%\.cursor\extensions\karnoweb.rtlmd-1.20.0"
 ```
 
 macOS / Linux:
 
 ```bash
-rm "$HOME/.cursor/extensions/karnoweb.rtlmd-1.19.0"
+rm "$HOME/.cursor/extensions/karnoweb.rtlmd-1.20.0"
 ```
 
 اگر گفت مسیر پیدا نشد، برو مرحلهٔ بعد. اگر نسخهٔ پوشه با `package.json` یکی نیست، همان نامی را بردار که الان داخل `.cursor/extensions` هست و با `karnoweb.rtlmd-` شروع می‌شود.
 
 ## ۳. وصل کردن به Cursor
 
-نام پوشه باید دقیقاً `karnoweb.rtlmd-` به‌علاوهٔ نسخه باشد. برای این نسخه: `karnoweb.rtlmd-1.19.0`.
+نام پوشه باید دقیقاً `karnoweb.rtlmd-` به‌علاوهٔ نسخه باشد. برای این نسخه: `karnoweb.rtlmd-1.20.0`.
 
 Windows، در PowerShell:
 
 ```powershell
-New-Item -ItemType Junction -Path "$env:USERPROFILE\.cursor\extensions\karnoweb.rtlmd-1.19.0" -Target "C:\path\to\rtlmd\cursor-extension"
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.cursor\extensions\karnoweb.rtlmd-1.20.0" -Target "C:\path\to\rtlmd\cursor-extension"
 ```
 
 macOS / Linux:
 
 ```bash
-ln -s "/path/to/rtlmd/cursor-extension" "$HOME/.cursor/extensions/karnoweb.rtlmd-1.19.0"
+ln -s "/path/to/rtlmd/cursor-extension" "$HOME/.cursor/extensions/karnoweb.rtlmd-1.20.0"
 ```
 
 باید اتصال ساخته شود و داخلش `package.json` باشد.
@@ -90,18 +90,13 @@ cursor --list-extensions
 
 4. فایل تنظیمات را ذخیره کن.
 5. دوباره `Developer: Reload Window`.
-6. یک فایل `.md` را از نو باز کن. باید پیش‌نمایش تمام‌صفحه بیاید و بالای صفحه دکمه‌های HTML، Markdown، PDF، Image و Word دیده شوند.
+6. یک فایل `.md` را از نو باز کن. باید خود سند بیاید، با دکمهٔ راست‌به‌چپ / چپ‌به‌راست، دکمهٔ روشن/تیره، و تنظیمات (فونت، اندازه، تم). این صفحه فقط نمایش است و متن را عوض نمی‌کند.
 
 اگر خواستی برای یک فایل به پیش‌نمایش خود Cursor برگردی: `Ctrl+Shift+P` → **Markdown Tools: Toggle Full Preview**. همان دستور دوباره تمام‌صفحه را برمی‌گرداند.
 
 برای برگرداندن پیش‌فرض Cursor برای همهٔ فایل‌ها، همان بلوک `workbench.editorAssociations` را از تنظیمات پاک کن و پنجره را ری‌لود کن.
 
-## ۷. خروجی
-
-- HTML، Markdown، PNG و Word دیالوگ ذخیرهٔ Cursor را باز می‌کنند.
-- PDF صفحه را در مرورگر باز می‌کند. از آنجا Print → Save as PDF.
-
-## ۸. اگر پوشهٔ پروژه جابه‌جا شد
+## ۷. اگر پوشهٔ پروژه جابه‌جا شد
 
 1. `Ctrl+,`
 2. `rtlmd.appRoot` را پیدا کن.
@@ -110,18 +105,18 @@ cursor --list-extensions
 
 اگر این مقدار خالی باشد، پوشهٔ بالاسریِ `cursor-extension` استفاده می‌شود. اتصال مرحلهٔ ۳ را هم باید با مسیر جدید دوباره بسازی.
 
-## ۹. برداشتن
+## ۸. برداشتن
 
 Windows:
 
 ```powershell
-cmd /c rmdir "%USERPROFILE%\.cursor\extensions\karnoweb.rtlmd-1.19.0"
+cmd /c rmdir "%USERPROFILE%\.cursor\extensions\karnoweb.rtlmd-1.20.0"
 ```
 
 macOS / Linux:
 
 ```bash
-rm "$HOME/.cursor/extensions/karnoweb.rtlmd-1.19.0"
+rm "$HOME/.cursor/extensions/karnoweb.rtlmd-1.20.0"
 ```
 
 بلوک `workbench.editorAssociations` را از تنظیمات کاربر پاک کن. بعد `Developer: Reload Window`.

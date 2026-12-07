@@ -1,0 +1,166 @@
+:root {
+	--pv-font: Vazirmatn, Tahoma, sans-serif;
+	--pv-size: 17px;
+}
+
+html, body {
+	height: auto;
+	min-height: 100%;
+	margin: 0;
+	overflow: visible;
+	display: block;
+	background: oklch(var(--b1));
+	color: oklch(var(--bc));
+	font-family: var(--pv-font);
+	font-size: var(--pv-size);
+	line-height: 1.9;
+}
+
+.pv-bar {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	display: flex;
+	gap: 0.5rem;
+	justify-content: flex-end;
+	padding: 0.45rem 0.75rem;
+	background: oklch(var(--b1));
+	border-bottom: 1px solid oklch(var(--b3));
+}
+
+.pv-bar button,
+#pv-dialog button,
+#pv-dialog select,
+#pv-dialog input {
+	font: inherit;
+	color: inherit;
+}
+
+.pv-bar button,
+#pv-dialog button {
+	border: 1px solid oklch(var(--b3));
+	background: oklch(var(--b2));
+	border-radius: 0.4rem;
+	padding: 0.15rem 0.7rem;
+	cursor: pointer;
+}
+
+#pv-empty {
+	margin: 2rem 1.25rem;
+	color: oklch(var(--bc) / 0.62);
+}
+
+#pv-empty.is-hidden { display: none; }
+
+.markdown-body {
+	max-width: 48rem;
+	margin: 0 auto;
+	padding: 1.25rem 1.25rem 3rem;
+	overflow-wrap: anywhere;
+}
+
+.markdown-body > *:first-child { margin-top: 0; }
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+	line-height: 1.4;
+	margin: 1.4em 0 0.5em;
+}
+
+.markdown-body h1 { font-size: 1.7em; border-bottom: 1px solid oklch(var(--b3)); padding-bottom: 0.25em; }
+.markdown-body h2 { font-size: 1.35em; }
+
+.markdown-body p,
+.markdown-body ul,
+.markdown-body ol,
+.markdown-body blockquote,
+.markdown-body pre,
+.markdown-body table { margin: 0 0 1em; }
+
+.markdown-body ul,
+.markdown-body ol { padding-inline-start: 1.5em; }
+
+.markdown-body blockquote {
+	margin-inline: 0;
+	padding-inline-start: 1em;
+	border-inline-start: 3px solid oklch(var(--b3));
+	color: oklch(var(--bc) / 0.75);
+}
+
+.markdown-body a { color: inherit; }
+
+.markdown-body code {
+	font-family: Consolas, "Fira Code", monospace;
+	font-size: 0.88em;
+	color: var(--rtlmd-inline-code-fg);
+	background: var(--rtlmd-inline-code-bg);
+	border: 1px solid var(--rtlmd-inline-code-border);
+	padding: 0.1em 0.35em;
+	border-radius: 0.25em;
+}
+
+.markdown-body pre {
+	direction: ltr;
+	text-align: left;
+	background: var(--rtlmd-block-code-bg);
+	color: #e2e8f0;
+	padding: 0.9rem 1rem;
+	border-radius: 0.45rem;
+	overflow: auto;
+}
+
+.markdown-body pre code {
+	background: transparent;
+	color: inherit;
+	padding: 0;
+}
+
+.markdown-body img { max-width: 100%; height: auto; }
+
+.markdown-body table {
+	border-collapse: collapse;
+	width: 100%;
+}
+
+.markdown-body th,
+.markdown-body td {
+	border: 1px solid var(--rtlmd-table-border);
+	padding: 0.35em 0.6em;
+	vertical-align: top;
+}
+
+.markdown-body .mermaid-wrap {
+	direction: ltr;
+	margin: 0 0 1em;
+	padding: 0.75rem;
+	border: 1px solid oklch(var(--b3));
+	border-radius: 0.45rem;
+	background: oklch(var(--b2));
+	overflow: auto;
+}
+
+.markdown-body .math-block { direction: ltr; overflow: auto; margin: 0 0 1em; }
+.markdown-body .math-inline { direction: ltr; unicode-bidi: isolate; }
+
+#pv-dialog {
+	border: 1px solid oklch(var(--b3));
+	border-radius: 0.6rem;
+	padding: 1rem 1.1rem;
+	background: oklch(var(--b1));
+	color: oklch(var(--bc));
+}
+
+#pv-dialog form {
+	display: grid;
+	gap: 0.7rem;
+	min-width: 16rem;
+}
+
+#pv-dialog label {
+	display: grid;
+	gap: 0.25rem;
+}
+
+#pv-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }

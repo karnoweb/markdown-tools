@@ -1,9 +1,12 @@
 'use strict';
 
-var CACHE_NAME = 'rtlmd-v30';
+var CACHE_NAME = 'rtlmd-v32';
 var PRECACHE = [
 	'./',
 	'./index.html',
+	'./preview.html',
+	'./app/css/preview-lite.css',
+	'./app/js/preview-lite.js',
 	'./initcontent.md',
 	'./manifest.webmanifest',
 	'./app/css/00-tokens-base.css',

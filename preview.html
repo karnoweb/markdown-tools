@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Markdown Tools</title>
+	<link rel="stylesheet" href="app/css/00-tokens-base.css?v=17">
+	<link rel="stylesheet" href="app/css/preview-lite.css?v=2">
+</head>
+<body>
+	<header class="pv-bar">
+		<button type="button" id="pv-scheme">روشن</button>
+		<button type="button" id="pv-dir" aria-pressed="true">راست‌به‌چپ</button>
+		<button type="button" id="pv-settings">تنظیمات</button>
+	</header>
+	<article id="output" class="markdown-body" dir="rtl"></article>
+	<p id="pv-empty">سندی باز نیست.</p>
+	<dialog id="pv-dialog">
+		<form method="dialog">
+			<h2>تنظیمات</h2>
+			<label>فونت
+				<select id="pv-font">
+					<option value="Vazirmatn, Tahoma, sans-serif">Vazirmatn</option>
+					<option value="Sahel, Tahoma, sans-serif">Sahel</option>
+					<option value="Shabnam, Tahoma, sans-serif">Shabnam</option>
+					<option value="Samim, Tahoma, sans-serif">Samim</option>
+					<option value="Estedad, Tahoma, sans-serif">Estedad</option>
+					<option value="Tahoma, sans-serif">Tahoma</option>
+				</select>
+			</label>
+			<label>اندازه
+				<input id="pv-size" type="number" min="14" max="28" step="1">
+			</label>
+			<label>تم
+				<select id="pv-theme">
+					<option value="system">System</option>
+					<optgroup label="Reading · Light">
+						<option value="sepia">Sepia Paper (Kindle)</option>
+						<option value="solarized-light">Solarized Light</option>
+						<option value="gruvbox-light">Gruvbox Light</option>
+						<option value="rose-pine-dawn">Rosé Pine Dawn</option>
+						<option value="catppuccin-latte">Catppuccin Latte</option>
+						<option value="github-light">GitHub Light</option>
+						<option value="writer-light">Writer (iA, minimal)</option>
+						<option value="contrast-light">High Contrast Light</option>
+					</optgroup>
+					<optgroup label="Reading · Dark">
+						<option value="github-dark">GitHub Dark</option>
+						<option value="github-dimmed">GitHub Dark Dimmed</option>
+						<option value="one-dark">One Dark</option>
+						<option value="tokyo-night">Tokyo Night</option>
+						<option value="nord-polar">Nord</option>
+						<option value="dracula-night">Dracula</option>
+						<option value="solarized-dark">Solarized Dark</option>
+						<option value="gruvbox-dark">Gruvbox Dark</option>
+						<option value="rose-pine-moon">Rosé Pine Moon</option>
+						<option value="catppuccin-mocha">Catppuccin Mocha</option>
+						<option value="graphite">Graphite (Kindle dark)</option>
+						<option value="oled-black">OLED Black</option>
+						<option value="contrast-dark">High Contrast Dark</option>
+					</optgroup>
+					<optgroup label="Karnoweb">
+						<option value="karnoweb">Pro Light</option>
+						<option value="karnoweb-dark">Pro Dark</option>
+					</optgroup>
+				</select>
+			</label>
+			<button type="submit">بستن</button>
+		</form>
+	</dialog>
+	<script src="assets/marked/marked.min.js"></script>
+	<script src="assets/vendor/dompurify/purify.min.js"></script>
+	<script src="app/js/preview-lite.js?v=3"></script>
+</body>
+</html>

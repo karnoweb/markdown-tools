@@ -14,18 +14,19 @@ if (path.resolve(root) !== path.resolve(__dirname, '..')) {
 	process.exit(1);
 }
 
-const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const html = host.buildWebviewHtml(indexHtml, 'https://example.test/rtlmd/', 'vscode-webview:');
+const page = fs.readFileSync(path.join(root, 'preview.html'), 'utf8');
+const html = host.buildWebviewHtml(page, 'https://example.test/rtlmd/', 'vscode-webview:');
+const bridge = host.bridgeScript();
 const checks = [
 	html.indexOf('<base href="https://example.test/rtlmd/">') === html.indexOf('<base'),
-	html.indexOf('window.rtlmdDesktop') > 0,
 	html.indexOf('acquireVsCodeApi') > 0,
-	html.indexOf('showSaveFilePicker') > 0,
-	html.indexOf('id="textbox"') > 0,
-	html.indexOf('app/js/rtlmd.bundle.js') > 0,
-	html.indexOf('<head>') < html.indexOf('window.rtlmdDesktop'),
-	html.indexOf('window.rtlmdDesktop') < html.indexOf('rtlmd.bundle.js'),
-	host.bridgeScript().indexOf('</script>') === -1,
+	html.indexOf('showSaveFilePicker') === -1,
+	html.indexOf('rtlmd.bundle.js') === -1,
+	html.indexOf('id="output"') > 0,
+	html.indexOf('app/js/preview-lite.js') > 0,
+	html.indexOf('<head>') < html.indexOf('acquireVsCodeApi'),
+	bridge.indexOf('</script>') === -1,
+	bridge.indexOf('type: "edit"') === -1,
 	host.normalizePath('C:\\A\\B.md') === 'c:/a/b.md'
 ];
 checks.forEach(function (ok, i) {
