@@ -18,6 +18,10 @@ RTL Markdown editor with live preview — built for [karnoweb.ir](https://karnow
 - **Web**: PWA with offline cache (via Laragon or any static host)
 - **Desktop**: Electron builds for Windows, Linux, and macOS
 
+## Cursor
+
+Full-page preview inside Cursor, including how to make it the default Markdown preview: [`cursor-extension/README.md`](cursor-extension/README.md).
+
 ## Shortcuts
 
 - `Ctrl/Cmd+S` save active document (Electron: also writes linked `.md` file to disk)

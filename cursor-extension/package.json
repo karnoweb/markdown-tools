@@ -1,0 +1,65 @@
+{
+  "name": "rtlmd",
+  "displayName": "Markdown Tools",
+  "description": "Full-page RTL Markdown preview inside Cursor",
+  "version": "1.19.0",
+  "publisher": "karnoweb",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onCommand:rtlmd.open",
+    "onCustomEditor:rtlmd.markdown"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "rtlmd.open",
+        "title": "Markdown Tools: Toggle Full Preview"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "rtlmd.markdown",
+        "displayName": "Markdown Tools Preview",
+        "selector": [
+          { "filenamePattern": "*.md" },
+          { "filenamePattern": "*.markdown" },
+          { "filenamePattern": "*.mdown" },
+          { "filenamePattern": "*.mkd" },
+          { "filenamePattern": "*.mkdn" }
+        ],
+        "priority": "default"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "rtlmd.open",
+          "when": "resourceExtname == .md || resourceExtname == .markdown || resourceExtname == .mdown || resourceExtname == .mkd || resourceExtname == .mkdn",
+          "group": "navigation@100"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "rtlmd.open",
+          "when": "resourceExtname == .md || resourceExtname == .markdown || resourceExtname == .mdown || resourceExtname == .mkd || resourceExtname == .mkdn",
+          "group": "1_open"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Markdown Tools",
+      "properties": {
+        "rtlmd.appRoot": {
+          "type": "string",
+          "default": "",
+          "description": "Absolute path to the Markdown Tools app (the folder that contains index.html). Leave empty to use the parent of this extension."
+        }
+      }
+    }
+  }
+}
