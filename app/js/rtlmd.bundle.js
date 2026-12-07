@@ -15,6 +15,8 @@
 	var ACTIVE_ID_KEY = 'rtlmd-active-id';
 	var GROUPS_KEY = 'rtlmd-groups';
 	var ACTIVE_GROUP_KEY = 'rtlmd-active-group';
+	var FOLDERS_KEY = 'rtlmd-folders';
+	var ACTIVE_FOLDER_KEY = 'rtlmd-active-folder';
 	var SIDEBAR_KEY = 'rtlmd-sidebar';
 	var THEME_KEY = 'rtlmd-theme';
 	var DIR_KEY = 'rtlmd-dir';
@@ -1502,6 +1504,13 @@
 	var docsState = { items: [], activeId: null };
 	var docsGroups = [];
 	var activeGroupId = '';
+	var docFolders = [];
+	var activeFolderId = '';
+	var folderDirHandles = {};
+	var folderTrees = {};
+	var folderScanSerial = 0;
+	var folderRescanTimer = null;
+	var MD_FILE_RE = /\.(md|markdown|mdown|mkd|mkdn)$/i;
 
 	function normalizeSourcePath(sourcePath) {
 		if (!sourcePath) return '';
@@ -1641,17 +1650,39 @@
 		return typeof window.showSaveFilePicker === 'function';
 	}
 
+	function findFolderDoc(folderId, sourcePath) {
+		var wanted = normalizeSourcePath(sourcePath);
+		if (!folderId || !wanted) return null;
+		for (var i = 0; i < docsState.items.length; i++) {
+			var doc = docsState.items[i];
+			if (doc.folderId === folderId && doc.sourcePath && normalizeSourcePath(doc.sourcePath) === wanted) {
+				return doc;
+			}
+		}
+		return null;
+	}
+
+	function applyFolderIdentity(doc, payload) {
+		if (!doc || !payload || !payload.folderId) return;
+		doc.folderId = payload.folderId;
+		if (payload.path) doc.sourcePath = payload.path;
+	}
+
 	function openExternalMarkdownFile(payload) {
 		if (!payload || typeof payload.content !== 'string') return;
 
-		var existing = findDocBySourcePath(payload.path);
+		var existing = payload.folderId
+			? findFolderDoc(payload.folderId, payload.path)
+			: findDocBySourcePath(payload.path);
 		if (existing) {
 			persistActiveFromEditor({ silentList: true });
 			if (existing.pinned) {
+				applyFolderIdentity(existing, payload);
 				loadDocIntoEditor(existing);
 				if (payload.handle) attachFileHandle(existing, payload.handle);
 				return;
 			}
+			applyFolderIdentity(existing, payload);
 			existing.content = payload.content;
 			markDocSavedToDisk(existing, payload.content);
 			existing.updatedAt = Date.now();
@@ -1669,10 +1700,12 @@
 				createDoc(payload.content, payload.name || titleFromContent(payload.content), {
 					sourcePath: payload.path,
 					titleLocked: true,
-					fileHandle: payload.handle
+					fileHandle: payload.handle,
+					folderId: payload.folderId || null
 				});
 				return;
 			}
+			applyFolderIdentity(starter, payload);
 			starter.content = payload.content;
 			starter.title = payload.name || titleFromContent(payload.content) || UNTITLED;
 			starter.titleLocked = true;
@@ -1688,7 +1721,8 @@
 		createDoc(payload.content, payload.name || titleFromContent(payload.content), {
 			sourcePath: payload.path,
 			titleLocked: true,
-			fileHandle: payload.handle
+			fileHandle: payload.handle,
+			folderId: payload.folderId || null
 		});
 	}
 
@@ -1926,7 +1960,9 @@
 
 	function setActiveGroup(id) {
 		activeGroupId = id || '';
+		activeFolderId = '';
 		writeGroups();
+		writeFolders();
 		renderDocList();
 	}
 
@@ -1999,13 +2035,16 @@
 		var host = document.getElementById('doc-groups');
 		if (!host) return;
 		host.innerHTML = '';
-		function addTab(id, name, canDelete) {
+		function addTab(id, name, canDelete, kind) {
 			var btn = document.createElement('button');
 			btn.type = 'button';
 			btn.className = 'doc-group-tab';
-			var on = (!id && !activeGroupId) || id === activeGroupId;
+			var on = kind === 'folder'
+				? id === activeFolderId
+				: (!activeFolderId && ((!id && !activeGroupId) || id === activeGroupId));
 			if (on) btn.classList.add('is-active');
 			btn.setAttribute('data-id', id);
+			btn.setAttribute('data-kind', kind || 'group');
 			btn.setAttribute('role', 'tab');
 			btn.setAttribute('aria-selected', on ? 'true' : 'false');
 			btn.title = name;
@@ -2016,15 +2055,16 @@
 			if (canDelete && on) {
 				var del = document.createElement('span');
 				del.className = 'doc-group-del';
-				del.setAttribute('aria-label', groupLabel('deleteGroup'));
-				del.title = groupLabel('deleteGroup');
+				del.setAttribute('aria-label', groupLabel(kind === 'folder' ? 'closeFolder' : 'deleteGroup'));
+				del.title = groupLabel(kind === 'folder' ? 'closeFolder' : 'deleteGroup');
 				del.textContent = '×';
 				btn.appendChild(del);
 			}
 			host.appendChild(btn);
 		}
-		addTab('', groupLabel('allGroups'), false);
-		docsGroups.forEach(function (g) { addTab(g.id, g.name, true); });
+		addTab('', groupLabel('allGroups'), false, 'group');
+		docsGroups.forEach(function (g) { addTab(g.id, g.name, true, 'group'); });
+		docFolders.forEach(function (f) { addTab(f.id, f.name, true, 'folder'); });
 		var add = document.createElement('button');
 		add.type = 'button';
 		add.className = 'doc-group-add';
@@ -2032,6 +2072,306 @@
 		add.setAttribute('aria-label', groupLabel('addGroup'));
 		add.textContent = '+';
 		host.appendChild(add);
+	}
+
+	function normalizeFolderList(list) {
+		if (!Array.isArray(list)) return [];
+		var out = [];
+		var seen = {};
+		list.forEach(function (f) {
+			if (!f || !f.id || seen[f.id]) return;
+			var name = String(f.name || '').trim().slice(0, 40);
+			if (!name) return;
+			seen[f.id] = 1;
+			out.push({ id: String(f.id), name: name });
+		});
+		return out;
+	}
+
+	function readFolders() {
+		try {
+			docFolders = normalizeFolderList(JSON.parse(storageGet(FOLDERS_KEY, '[]') || '[]'));
+		} catch (e) {
+			docFolders = [];
+		}
+		activeFolderId = storageGet(ACTIVE_FOLDER_KEY, '') || '';
+		if (activeFolderId && !docFolders.some(function (f) { return f.id === activeFolderId; })) {
+			activeFolderId = '';
+		}
+		if (activeFolderId) activeGroupId = '';
+	}
+
+	function writeFolders() {
+		storageSet(FOLDERS_KEY, JSON.stringify(docFolders));
+		storageSet(ACTIVE_FOLDER_KEY, activeFolderId || '');
+	}
+
+	function storeDirHandle(id, handle) {
+		folderDirHandles[id] = handle;
+		return storeFileHandleRecord('dir:' + id, handle);
+	}
+
+	function loadDirHandle(id) {
+		if (folderDirHandles[id]) return Promise.resolve(folderDirHandles[id]);
+		return loadFileHandleRecord('dir:' + id).then(function (handle) {
+			if (handle) folderDirHandles[id] = handle;
+			return handle || null;
+		});
+	}
+
+	function deleteDirHandle(id) {
+		delete folderDirHandles[id];
+		delete folderTrees[id];
+		return deleteFileHandleRecord('dir:' + id);
+	}
+
+	function queryDirGranted(handle) {
+		if (!handle) return Promise.resolve(false);
+		if (typeof handle.queryPermission !== 'function') return Promise.resolve(true);
+		return handle.queryPermission({ mode: 'readwrite' }).then(function (state) {
+			return state === 'granted';
+		}).catch(function () { return false; });
+	}
+
+	function collectMarkdownEntries(dirHandle, prefix, out) {
+		var skip = { node_modules: 1, '.git': 1 };
+		return (async function () {
+			for await (var entry of dirHandle.values()) {
+				if (entry.kind === 'directory') {
+					if (skip[entry.name] || entry.name.charAt(0) === '.') continue;
+					await collectMarkdownEntries(entry, prefix ? prefix + '/' + entry.name : entry.name, out);
+				} else if (entry.kind === 'file' && MD_FILE_RE.test(entry.name)) {
+					out.push({
+						rel: prefix ? prefix + '/' + entry.name : entry.name,
+						name: entry.name,
+						handle: entry
+					});
+				}
+			}
+		})();
+	}
+
+	function buildFolderTree(files, prev) {
+		var root = { name: '', kind: 'dir', children: [] };
+		var fileMap = {};
+		var collapsed = prev && prev.collapsed ? prev.collapsed : {};
+		files.forEach(function (f) {
+			fileMap[f.rel] = f.handle;
+			var parts = f.rel.split('/');
+			var node = root;
+			for (var i = 0; i < parts.length; i++) {
+				var part = parts[i];
+				var isFile = i === parts.length - 1;
+				var child = null;
+				for (var c = 0; c < node.children.length; c++) {
+					if (node.children[c].name === part && node.children[c].kind === (isFile ? 'file' : 'dir')) {
+						child = node.children[c];
+						break;
+					}
+				}
+				if (!child) {
+					child = isFile
+						? { name: part, kind: 'file', rel: f.rel }
+						: { name: part, kind: 'dir', rel: parts.slice(0, i + 1).join('/'), children: [] };
+					node.children.push(child);
+				}
+				node = child;
+			}
+		});
+		function sortNodes(n) {
+			if (!n.children) return;
+			n.children.sort(function (a, b) {
+				if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
+				return a.name.localeCompare(b.name);
+			});
+			n.children.forEach(sortNodes);
+		}
+		sortNodes(root);
+		return { root: root, fileMap: fileMap, collapsed: collapsed, ready: true };
+	}
+
+	function lookupFolderHandle(tree, rel) {
+		if (!tree || !tree.fileMap || !rel) return null;
+		if (tree.fileMap[rel]) return { rel: rel, handle: tree.fileMap[rel] };
+		var wanted = normalizeSourcePath(rel);
+		var keys = Object.keys(tree.fileMap);
+		for (var i = 0; i < keys.length; i++) {
+			if (normalizeSourcePath(keys[i]) === wanted) return { rel: keys[i], handle: tree.fileMap[keys[i]] };
+		}
+		return null;
+	}
+
+	function resolveFolderHref(fromRel, href) {
+		var raw = String(href || '').trim().split('#')[0].split('?')[0];
+		if (!raw || /^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.charAt(0) === '/') return null;
+		var parts = String(fromRel || '').split('/');
+		parts.pop();
+		var segs = raw.split('/');
+		for (var i = 0; i < segs.length; i++) {
+			var seg = segs[i];
+			try { seg = decodeURIComponent(seg); } catch (e) { return null; }
+			if (!seg || seg === '.') continue;
+			if (seg === '..') {
+				if (!parts.length) return null;
+				parts.pop();
+				continue;
+			}
+			if (seg.indexOf('\\') !== -1 || seg.indexOf('/') !== -1) return null;
+			parts.push(seg);
+		}
+		if (!parts.length || !MD_FILE_RE.test(parts[parts.length - 1])) return null;
+		return parts.join('/');
+	}
+
+	function rescanFolder(id, opts) {
+		opts = opts || {};
+		if (!id) return Promise.resolve();
+		var serial = ++folderScanSerial;
+		return loadDirHandle(id).then(function (handle) {
+			if (serial !== folderScanSerial || !handle) return;
+			var allowed = opts.assumeGranted ? Promise.resolve(true) : queryDirGranted(handle);
+			return allowed.then(function (ok) {
+				if (serial !== folderScanSerial) return;
+				if (!ok) {
+					if (!folderTrees[id]) {
+						folderTrees[id] = { denied: true };
+						if (activeFolderId === id) renderDocList();
+					}
+					return;
+				}
+				var found = [];
+				return collectMarkdownEntries(handle, '', found).then(function () {
+					if (serial !== folderScanSerial) return;
+					if (!docFolders.some(function (f) { return f.id === id; })) return;
+					folderTrees[id] = buildFolderTree(found, folderTrees[id]);
+					if (activeFolderId === id) renderDocList();
+				});
+			});
+		}).catch(function () { /* leave the previous tree */ });
+	}
+
+	function setActiveFolder(id) {
+		activeFolderId = id || '';
+		activeGroupId = '';
+		writeGroups();
+		writeFolders();
+		renderDocList();
+		if (activeFolderId) rescanFolder(activeFolderId);
+	}
+
+	function deleteFolder(id) {
+		var folder = null;
+		for (var i = 0; i < docFolders.length; i++) {
+			if (docFolders[i].id === id) folder = docFolders[i];
+		}
+		if (!folder) return;
+		if (!window.confirm(groupLabel('closeFolderConfirm').replace('{name}', folder.name))) return;
+		docFolders = docFolders.filter(function (x) { return x.id !== id; });
+		deleteDirHandle(id);
+		if (activeFolderId === id) activeFolderId = '';
+		writeFolders();
+		renderDocList();
+	}
+
+	function openDirectoryHandle(dirHandle) {
+		if (!dirHandle) return Promise.resolve();
+		var name = String(dirHandle.name || groupLabel('openFolder')).trim().slice(0, 40);
+		if (!name) name = groupLabel('openFolder');
+		var id = uid();
+		docFolders.push({ id: id, name: name });
+		return storeDirHandle(id, dirHandle).then(function () {
+			activeFolderId = id;
+			activeGroupId = '';
+			writeGroups();
+			writeFolders();
+			renderDocList();
+			return rescanFolder(id, { assumeGranted: true });
+		});
+	}
+
+	function openFolderFile(folderId, rel) {
+		var hit = lookupFolderHandle(folderTrees[folderId], rel);
+		if (!hit) return;
+		var current = findDoc(docsState.activeId);
+		if (current && current.folderId === folderId &&
+			normalizeSourcePath(current.sourcePath) === normalizeSourcePath(hit.rel)) {
+			return;
+		}
+		if (!confirmLeaveIfDiskDirty()) return;
+		hit.handle.getFile().then(function (file) {
+			return file.text().then(function (content) {
+				var base = hit.rel.split('/').pop().replace(MD_FILE_RE, '');
+				openExternalMarkdownFile({
+					path: hit.rel,
+					name: base,
+					content: content,
+					handle: hit.handle,
+					folderId: folderId
+				});
+			});
+		}).catch(function () {
+			window.alert(groupLabel('folderOpenFailed'));
+		});
+	}
+
+	function scheduleActiveFolderRescan() {
+		if (!activeFolderId || document.visibilityState === 'hidden') return;
+		clearTimeout(folderRescanTimer);
+		folderRescanTimer = setTimeout(function () {
+			if (activeFolderId) rescanFolder(activeFolderId);
+		}, 200);
+	}
+
+	function appendFolderNodes(ul, nodes, tree) {
+		var activeDoc = findDoc(docsState.activeId);
+		var activeRel = activeDoc && activeDoc.folderId === activeFolderId
+			? normalizeSourcePath(activeDoc.sourcePath) : '';
+		nodes.forEach(function (node) {
+			var li = document.createElement('li');
+			li.className = 'folder-node';
+			if (node.kind === 'dir') {
+				if (tree.collapsed[node.rel]) li.classList.add('is-collapsed');
+				var dirBtn = document.createElement('button');
+				dirBtn.type = 'button';
+				dirBtn.className = 'folder-dir';
+				dirBtn.setAttribute('data-rel', node.rel);
+				dirBtn.textContent = node.name;
+				li.appendChild(dirBtn);
+				var child = document.createElement('ul');
+				child.className = 'folder-children';
+				appendFolderNodes(child, node.children, tree);
+				li.appendChild(child);
+			} else {
+				var fileBtn = document.createElement('button');
+				fileBtn.type = 'button';
+				fileBtn.className = 'folder-file';
+				fileBtn.setAttribute('data-rel', node.rel);
+				fileBtn.textContent = node.name;
+				if (activeRel && activeRel === normalizeSourcePath(node.rel)) fileBtn.classList.add('is-active');
+				li.appendChild(fileBtn);
+			}
+			ul.appendChild(li);
+		});
+	}
+
+	function renderFolderTreeInto(list) {
+		list.innerHTML = '';
+		var tree = folderTrees[activeFolderId];
+		if (!tree || !tree.ready) {
+			var pending = document.createElement('li');
+			pending.className = 'folder-pending';
+			pending.textContent = groupLabel(tree && tree.denied ? 'folderNeedsPermission' : 'folderScanning');
+			list.appendChild(pending);
+			return;
+		}
+		if (!tree.root.children.length) {
+			var empty = document.createElement('li');
+			empty.className = 'folder-pending';
+			empty.textContent = groupLabel('folderNoFiles');
+			list.appendChild(empty);
+			return;
+		}
+		appendFolderNodes(list, tree.root.children, tree);
 	}
 
 	window.rtlmdGetGroups = function () { return docsGroups; };
@@ -2159,6 +2499,13 @@
 		if (!$list.length) return;
 
 		renderGroupTabs();
+		if (activeFolderId) {
+			$list.addClass('is-folder-tree');
+			renderFolderTreeInto($list[0]);
+			$empty.addClass('hidden');
+			return;
+		}
+		$list.removeClass('is-folder-tree');
 		var items = sortDocs(docsState.items).filter(function (doc) {
 			if (!activeGroupId) return true;
 			return doc.groupId === activeGroupId;
@@ -2313,6 +2660,7 @@
 			createdAt: now
 		};
 		if (opts.sourcePath) doc.sourcePath = opts.sourcePath;
+		if (opts.folderId) doc.folderId = opts.folderId;
 		if (opts.titleLocked) doc.titleLocked = true;
 		if (opts.sourcePath || opts.fileHandle) markDocSavedToDisk(doc, doc.content);
 		if (opts.fileHandle) attachFileHandle(doc, opts.fileHandle);
@@ -2407,6 +2755,7 @@
 
 	function ensureDocsBootstrapped(seedContent) {
 		readGroups();
+		readFolders();
 		var existing = readDocsRaw();
 		if (existing && existing.length) {
 			docsState.items = existing.map(function (d) {
@@ -2420,6 +2769,7 @@
 					lastSavedToDisk: typeof d.lastSavedToDisk === 'string' ? d.lastSavedToDisk : null,
 					snapshots: Array.isArray(d.snapshots) ? d.snapshots : [],
 					groupId: d.groupId || null,
+					folderId: d.folderId || null,
 					readMark: typeof d.readMark === 'string' ? d.readMark : '',
 					updatedAt: d.updatedAt || Date.now(),
 					createdAt: d.createdAt || d.updatedAt || Date.now()
@@ -2434,6 +2784,7 @@
 			var wanted = storageGet(ACTIVE_ID_KEY, null);
 			var active = (wanted && findDoc(wanted)) || sortDocs(docsState.items)[0];
 			loadDocIntoEditor(active, { skipRender: false });
+			if (activeFolderId) rescanFolder(activeFolderId);
 			return;
 		}
 
@@ -2441,6 +2792,7 @@
 		if (migrated) {
 			writeDocs([migrated]);
 			loadDocIntoEditor(migrated);
+			if (activeFolderId) rescanFolder(activeFolderId);
 			return;
 		}
 
@@ -2455,6 +2807,7 @@
 		};
 		writeDocs([doc]);
 		loadDocIntoEditor(doc);
+		if (activeFolderId) rescanFolder(activeFolderId);
 	}
 
 	function bindDocsUi() {
@@ -2482,18 +2835,57 @@
 		$('#doc-groups').on('click', '.doc-group-del', function (e) {
 			e.preventDefault();
 			e.stopPropagation();
-			deleteGroup(String($(this).closest('.doc-group-tab').attr('data-id') || ''));
+			var tab = $(this).closest('.doc-group-tab');
+			var id = String(tab.attr('data-id') || '');
+			if (tab.attr('data-kind') === 'folder') deleteFolder(id);
+			else deleteGroup(id);
 		});
 
 		$('#doc-groups').on('dblclick', '.doc-group-tab', function (e) {
 			e.preventDefault();
+			if ($(this).attr('data-kind') === 'folder') return;
 			var id = String($(this).attr('data-id') || '');
 			if (id) renameGroup(id);
 		});
 
 		$('#doc-groups').on('click', '.doc-group-tab', function (e) {
 			if (e.target.closest && e.target.closest('.doc-group-del')) return;
-			setActiveGroup(String($(this).attr('data-id') || ''));
+			var id = String($(this).attr('data-id') || '');
+			if ($(this).attr('data-kind') === 'folder') setActiveFolder(id);
+			else setActiveGroup(id);
+		});
+
+		$('#doc-list').on('click', '.folder-dir', function (e) {
+			e.stopPropagation();
+			var tree = folderTrees[activeFolderId];
+			if (!tree || !tree.collapsed) return;
+			var rel = String($(this).attr('data-rel') || '');
+			tree.collapsed[rel] = !tree.collapsed[rel];
+			renderDocList();
+		});
+
+		$('#doc-list').on('click', '.folder-file', function (e) {
+			e.stopPropagation();
+			openFolderFile(activeFolderId, String($(this).attr('data-rel') || ''));
+		});
+
+		$('#output').on('click', 'a', function (e) {
+			if (!activeFolderId) return;
+			var href = this.getAttribute('href');
+			if (!href || href.charAt(0) === '#' || /^[a-z][a-z0-9+.-]*:/i.test(href)) return;
+			var path = href.split('#')[0].split('?')[0];
+			if (!MD_FILE_RE.test(path.split('/').pop())) return;
+			var doc = findDoc(docsState.activeId);
+			if (!doc || doc.folderId !== activeFolderId || !doc.sourcePath) return;
+			e.preventDefault();
+			var rel = resolveFolderHref(doc.sourcePath, href);
+			if (!rel || !lookupFolderHandle(folderTrees[activeFolderId], rel)) return;
+			openFolderFile(activeFolderId, rel);
+		});
+
+		$(window).on('focus', scheduleActiveFolderRescan);
+		document.addEventListener('visibilitychange', function () {
+			if (document.visibilityState === 'visible') scheduleActiveFolderRescan();
 		});
 
 		$('#doc-groups').on('click', '.doc-group-add', function () {
@@ -3546,7 +3938,22 @@
 /* ===== src: app/js/src/core/90-boot.js ===== */
 /* ── 90-boot.js ──
    Global shortcuts, PWA install, service worker, public api object, startup. */
+	function installDesktopDialogs() {
+		var desktop = window.rtlmdDesktop;
+		if (!desktop || typeof desktop.nativePrompt !== 'function') return;
+		window.prompt = function (message, defaultValue) {
+			return desktop.nativePrompt(message, defaultValue);
+		};
+		window.confirm = function (message) {
+			return desktop.nativeConfirm(message);
+		};
+		window.alert = function (message) {
+			desktop.nativeAlert(message);
+		};
+	}
+
 	function initUI() {
+		installDesktopDialogs();
 		migratePrefsOnce();
 		initTheme();
 		initDirection();
@@ -3698,6 +4105,7 @@
 			onEditorChange: onEditorChange,
 			openMarkdownFromDisk: openMarkdownFromDisk,
 			openExternalMarkdownFile: openExternalMarkdownFile,
+			openDirectoryHandle: openDirectoryHandle,
 			isActiveDocDiskDirty: isActiveDocDiskDirty,
 			canWriteDocToDisk: canWriteDocToDisk,
 			confirmLeaveIfDiskDirty: confirmLeaveIfDiskDirty,
@@ -3753,6 +4161,10 @@
 			deleteGroup: 'Delete group', deleteGroupConfirm: 'Delete group "{name}"? Documents stay.',
 			assignGroup: 'Move to group', assignGroupPrompt: 'Move to group (0 = none):',
 			noGroup: 'No group', noGroups: 'Create a group first.',
+			closeFolder: 'Close folder', closeFolderConfirm: 'Close folder "{name}"? Open documents stay.',
+			folderScanning: 'Reading folder…', folderNoFiles: 'No Markdown files in this folder.',
+			folderNeedsPermission: 'Folder permission expired. Open the folder again.',
+			folderOpenFailed: 'Could not open that file.',
 			readMark: 'Continue from here', readMarkClear: 'Clear continue mark',
 			charCount: 'chars', readTime: 'min read', readTimeShort: 'm',
 			unsavedDiskLeave: 'This file has unsaved changes on disk. Leave anyway?',
@@ -3780,6 +4192,10 @@
 			deleteGroup: 'حذف گروه', deleteGroupConfirm: 'گروه «{name}» حذف شود؟ سندها می‌مانند.',
 			assignGroup: 'انتقال به گروه', assignGroupPrompt: 'انتقال به گروه (۰ = بدون گروه):',
 			noGroup: 'بدون گروه', noGroups: 'اول یک گروه بسازید.',
+			closeFolder: 'بستن پوشه', closeFolderConfirm: 'پوشه «{name}» بسته شود؟ سندهای باز می‌مانند.',
+			folderScanning: 'در حال خواندن پوشه…', folderNoFiles: 'فایل مارک‌داونی در این پوشه نیست.',
+			folderNeedsPermission: 'اجازهٔ پوشه منقضی شده. پوشه را دوباره باز کنید.',
+			folderOpenFailed: 'باز کردن این فایل نشد.',
 			readMark: 'ادامه از اینجا', readMarkClear: 'برداشتن علامت ادامه',
 			charCount: 'کاراکتر', readTime: 'دقیقه مطالعه', readTimeShort: 'د',
 			unsavedDiskLeave: 'تغییرات ذخیره‌نشده روی دیسک دارید. خارج شوید؟',
@@ -5591,29 +6007,14 @@
 	}
 
 	async function openFolderFromDisk() {
-		if (!api) return;
+		if (!api || typeof api.openDirectoryHandle !== 'function') return;
 		if (typeof window.showDirectoryPicker !== 'function') {
 			window.alert('Folder open needs Chrome/Edge File System Access API.');
 			return;
 		}
 		try {
-			var dir = await window.showDirectoryPicker({ mode: 'read' });
-			var entries = [];
-			for await (var entry of dir.values()) {
-				if (entry.kind === 'file' && /\.(md|markdown|mdown|mkd|mkdn)$/i.test(entry.name)) {
-					entries.push(entry);
-				}
-			}
-			for (var i = 0; i < entries.length; i++) {
-				var file = await entries[i].getFile();
-				var content = await file.text();
-				api.openExternalMarkdownFile({
-					path: entries[i].name,
-					name: entries[i].name.replace(/\.(md|markdown|mdown|mkd|mkdn)$/i, ''),
-					content: content,
-					handle: null
-				});
-			}
+			var dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+			await api.openDirectoryHandle(dir);
 		} catch (err) {
 			if (err && err.name === 'AbortError') return;
 			window.alert('Could not open folder.');

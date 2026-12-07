@@ -103,12 +103,81 @@ html.sidebar-collapsed .sidebar {
 }
 
 .doc-list {
-  list-style: none;
-  margin: 0;
-  padding: 0.4rem;
-  overflow: auto;
-  flex: 1;
-  min-height: 0;
+	list-style: none;
+	margin: 0;
+	padding: 0.4rem;
+	overflow: auto;
+	flex: 1;
+	min-height: 0;
+}
+
+.folder-children {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	padding-inline-start: 0.85rem;
+}
+
+.folder-node.is-collapsed > .folder-children {
+	display: none;
+}
+
+.folder-dir,
+.folder-file {
+	display: block;
+	width: 100%;
+	padding: 0.28rem 0.45rem;
+	border: none;
+	border-radius: 0.4rem;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-size: 0.8rem;
+	text-align: start;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+
+.folder-dir {
+	font-weight: 650;
+}
+
+.folder-dir::before {
+	content: "▾ ";
+	opacity: 0.55;
+}
+
+.folder-node.is-collapsed > .folder-dir::before {
+	content: "▸ ";
+}
+
+.folder-file::before {
+	content: "";
+	display: inline-block;
+	width: 0.35rem;
+	height: 0.35rem;
+	margin-inline-end: 0.4rem;
+	border-radius: 50%;
+	background: oklch(var(--bc) / 0.35);
+	vertical-align: 0.05em;
+}
+
+.folder-dir:hover,
+.folder-file:hover {
+	background: oklch(var(--b3) / 0.55);
+}
+
+.folder-file.is-active {
+	background: oklch(var(--p) / 0.14);
+	color: oklch(var(--p));
+}
+
+.folder-pending {
+	padding: 0.55rem 0.65rem;
+	font-size: 0.78rem;
+	opacity: 0.7;
 }
 
 .doc-item {

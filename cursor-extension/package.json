@@ -2,7 +2,7 @@
   "name": "rtlmd",
   "displayName": "Markdown Tools",
   "description": "Full-page RTL Markdown preview inside Cursor",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "publisher": "karnoweb",
   "license": "MIT",
   "engines": {

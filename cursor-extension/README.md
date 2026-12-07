@@ -5,7 +5,7 @@
 اکستنشن باید کنار خودِ برنامه بماند. فایل‌های `index.html` و `app` و `assets` را از پوشهٔ پروژه می‌خواند. کپی کردنِ تنها پوشهٔ `cursor-extension` کافی نیست.
 
 شناسه: `karnoweb.rtlmd`  
-نسخه: `1.20.0` (همان `"version"` داخل `cursor-extension/package.json`)
+نسخه: `1.21.0` (همان `"version"` داخل `cursor-extension/package.json`)
 
 ## ۱. پیش‌نیاز
 
@@ -21,31 +21,31 @@
 Windows، در PowerShell:
 
 ```powershell
-cmd /c rmdir "%USERPROFILE%\.cursor\extensions\karnoweb.rtlmd-1.20.0"
+cmd /c rmdir "%USERPROFILE%\.cursor\extensions\karnoweb.rtlmd-1.21.0"
 ```
 
 macOS / Linux:
 
 ```bash
-rm "$HOME/.cursor/extensions/karnoweb.rtlmd-1.20.0"
+rm "$HOME/.cursor/extensions/karnoweb.rtlmd-1.21.0"
 ```
 
 اگر گفت مسیر پیدا نشد، برو مرحلهٔ بعد. اگر نسخهٔ پوشه با `package.json` یکی نیست، همان نامی را بردار که الان داخل `.cursor/extensions` هست و با `karnoweb.rtlmd-` شروع می‌شود.
 
 ## ۳. وصل کردن به Cursor
 
-نام پوشه باید دقیقاً `karnoweb.rtlmd-` به‌علاوهٔ نسخه باشد. برای این نسخه: `karnoweb.rtlmd-1.20.0`.
+نام پوشه باید دقیقاً `karnoweb.rtlmd-` به‌علاوهٔ نسخه باشد. برای این نسخه: `karnoweb.rtlmd-1.21.0`.
 
 Windows، در PowerShell:
 
 ```powershell
-New-Item -ItemType Junction -Path "$env:USERPROFILE\.cursor\extensions\karnoweb.rtlmd-1.20.0" -Target "C:\path\to\rtlmd\cursor-extension"
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.cursor\extensions\karnoweb.rtlmd-1.21.0" -Target "C:\path\to\rtlmd\cursor-extension"
 ```
 
 macOS / Linux:
 
 ```bash
-ln -s "/path/to/rtlmd/cursor-extension" "$HOME/.cursor/extensions/karnoweb.rtlmd-1.20.0"
+ln -s "/path/to/rtlmd/cursor-extension" "$HOME/.cursor/extensions/karnoweb.rtlmd-1.21.0"
 ```
 
 باید اتصال ساخته شود و داخلش `package.json` باشد.
@@ -110,13 +110,13 @@ cursor --list-extensions
 Windows:
 
 ```powershell
-cmd /c rmdir "%USERPROFILE%\.cursor\extensions\karnoweb.rtlmd-1.20.0"
+cmd /c rmdir "%USERPROFILE%\.cursor\extensions\karnoweb.rtlmd-1.21.0"
 ```
 
 macOS / Linux:
 
 ```bash
-rm "$HOME/.cursor/extensions/karnoweb.rtlmd-1.20.0"
+rm "$HOME/.cursor/extensions/karnoweb.rtlmd-1.21.0"
 ```
 
 بلوک `workbench.editorAssociations` را از تنظیمات کاربر پاک کن. بعد `Developer: Reload Window`.

@@ -15,5 +15,18 @@ contextBridge.exposeInMainWorld('rtlmdDesktop', {
 			path: filePath,
 			content: typeof content === 'string' ? content : ''
 		});
+	},
+	nativeConfirm: function (message) {
+		return ipcRenderer.sendSync('rtlmd:confirm', String(message == null ? '' : message)) === true;
+	},
+	nativeAlert: function (message) {
+		ipcRenderer.sendSync('rtlmd:alert', String(message == null ? '' : message));
+	},
+	nativePrompt: function (message, defaultValue) {
+		var value = ipcRenderer.sendSync('rtlmd:prompt', {
+			message: String(message == null ? '' : message),
+			defaultValue: String(defaultValue == null ? '' : defaultValue)
+		});
+		return value == null ? null : String(value);
 	}
 });

@@ -1,6 +1,21 @@
 /* ── 90-boot.js ──
    Global shortcuts, PWA install, service worker, public api object, startup. */
+	function installDesktopDialogs() {
+		var desktop = window.rtlmdDesktop;
+		if (!desktop || typeof desktop.nativePrompt !== 'function') return;
+		window.prompt = function (message, defaultValue) {
+			return desktop.nativePrompt(message, defaultValue);
+		};
+		window.confirm = function (message) {
+			return desktop.nativeConfirm(message);
+		};
+		window.alert = function (message) {
+			desktop.nativeAlert(message);
+		};
+	}
+
 	function initUI() {
+		installDesktopDialogs();
 		migratePrefsOnce();
 		initTheme();
 		initDirection();
@@ -152,6 +167,7 @@
 			onEditorChange: onEditorChange,
 			openMarkdownFromDisk: openMarkdownFromDisk,
 			openExternalMarkdownFile: openExternalMarkdownFile,
+			openDirectoryHandle: openDirectoryHandle,
 			isActiveDocDiskDirty: isActiveDocDiskDirty,
 			canWriteDocToDisk: canWriteDocToDisk,
 			confirmLeaveIfDiskDirty: confirmLeaveIfDiskDirty,

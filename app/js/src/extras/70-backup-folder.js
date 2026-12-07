@@ -45,29 +45,14 @@
 	}
 
 	async function openFolderFromDisk() {
-		if (!api) return;
+		if (!api || typeof api.openDirectoryHandle !== 'function') return;
 		if (typeof window.showDirectoryPicker !== 'function') {
 			window.alert('Folder open needs Chrome/Edge File System Access API.');
 			return;
 		}
 		try {
-			var dir = await window.showDirectoryPicker({ mode: 'read' });
-			var entries = [];
-			for await (var entry of dir.values()) {
-				if (entry.kind === 'file' && /\.(md|markdown|mdown|mkd|mkdn)$/i.test(entry.name)) {
-					entries.push(entry);
-				}
-			}
-			for (var i = 0; i < entries.length; i++) {
-				var file = await entries[i].getFile();
-				var content = await file.text();
-				api.openExternalMarkdownFile({
-					path: entries[i].name,
-					name: entries[i].name.replace(/\.(md|markdown|mdown|mkd|mkdn)$/i, ''),
-					content: content,
-					handle: null
-				});
-			}
+			var dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+			await api.openDirectoryHandle(dir);
 		} catch (err) {
 			if (err && err.name === 'AbortError') return;
 			window.alert('Could not open folder.');

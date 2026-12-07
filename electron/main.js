@@ -1,5 +1,7 @@
 const { app, BrowserWindow, shell, dialog, ipcMain } = require('electron');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const APP_ROOT = path.join(__dirname, '..');
@@ -146,6 +148,161 @@ function createWindow() {
 		mainWindow = null;
 	});
 }
+
+function dialogParent() {
+	return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+}
+
+/* Electron does not show window.prompt, and with sandbox:true window.confirm/alert
+   often return without a dialog. These stay synchronous so existing call sites work. */
+function nativeConfirm(message) {
+	const opts = {
+		type: 'question',
+		buttons: ['OK', 'Cancel'],
+		defaultId: 0,
+		cancelId: 1,
+		noLink: true,
+		title: 'Markdown Tools',
+		message: String(message || '')
+	};
+	const parent = dialogParent();
+	const result = parent ? dialog.showMessageBoxSync(parent, opts) : dialog.showMessageBoxSync(opts);
+	return result === 0;
+}
+
+function nativeAlert(message) {
+	const opts = {
+		type: 'info',
+		buttons: ['OK'],
+		noLink: true,
+		title: 'Markdown Tools',
+		message: String(message || '')
+	};
+	const parent = dialogParent();
+	if (parent) dialog.showMessageBoxSync(parent, opts);
+	else dialog.showMessageBoxSync(opts);
+}
+
+function windowsPrompt(message, defaultValue) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtlmd-prompt-'));
+	const outFile = path.join(dir, 'out.txt');
+	const ps1 = path.join(dir, 'prompt.ps1');
+	const script = [
+		'Add-Type -AssemblyName System.Windows.Forms',
+		'Add-Type -AssemblyName System.Drawing',
+		'$form = New-Object System.Windows.Forms.Form',
+		"$form.Text = 'Markdown Tools'",
+		"$form.FormBorderStyle = 'FixedDialog'",
+		'$form.MaximizeBox = $false',
+		'$form.MinimizeBox = $false',
+		"$form.StartPosition = 'CenterScreen'",
+		'$form.TopMost = $true',
+		'$form.ClientSize = New-Object System.Drawing.Size(460, 230)',
+		"$form.Font = New-Object System.Drawing.Font('Tahoma', 10)",
+		"if ($env:RTLMD_PROMPT_RTL -eq '1') {",
+		"  $form.RightToLeft = 'Yes'",
+		'  $form.RightToLeftLayout = $true',
+		'}',
+		'$label = New-Object System.Windows.Forms.TextBox',
+		'$label.Multiline = $true',
+		'$label.ReadOnly = $true',
+		"$label.BorderStyle = 'None'",
+		'$label.TabStop = $false',
+		'$label.Text = $env:RTLMD_PROMPT_MSG',
+		'$label.Location = New-Object System.Drawing.Point(12, 12)',
+		'$label.Size = New-Object System.Drawing.Size(436, 120)',
+		'$box = New-Object System.Windows.Forms.TextBox',
+		'$box.Text = $env:RTLMD_PROMPT_DEFAULT',
+		'$box.Location = New-Object System.Drawing.Point(12, 140)',
+		'$box.Size = New-Object System.Drawing.Size(436, 24)',
+		'$ok = New-Object System.Windows.Forms.Button',
+		"$ok.Text = 'OK'",
+		'$ok.DialogResult = [System.Windows.Forms.DialogResult]::OK',
+		'$ok.Location = New-Object System.Drawing.Point(268, 180)',
+		'$cancel = New-Object System.Windows.Forms.Button',
+		"$cancel.Text = 'Cancel'",
+		'$cancel.DialogResult = [System.Windows.Forms.DialogResult]::Cancel',
+		'$cancel.Location = New-Object System.Drawing.Point(360, 180)',
+		'$form.AcceptButton = $ok',
+		'$form.CancelButton = $cancel',
+		'$form.Controls.AddRange(@($label, $box, $ok, $cancel))',
+		'$r = $form.ShowDialog()',
+		'if ($r -eq [System.Windows.Forms.DialogResult]::OK) {',
+		"  [IO.File]::WriteAllText($env:RTLMD_PROMPT_OUT, ('OK:' + $box.Text), (New-Object System.Text.UTF8Encoding $false))",
+		'} else {',
+		"  [IO.File]::WriteAllText($env:RTLMD_PROMPT_OUT, 'CANCEL', (New-Object System.Text.UTF8Encoding $false))",
+		'}'
+	].join('\r\n');
+	fs.writeFileSync(ps1, script, 'utf8');
+	try {
+		execFileSync('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', ps1], {
+			env: Object.assign({}, process.env, {
+				RTLMD_PROMPT_MSG: String(message || ''),
+				RTLMD_PROMPT_DEFAULT: String(defaultValue || ''),
+				RTLMD_PROMPT_RTL: /[\u0590-\u08FF]/.test(String(message || '')) ? '1' : '0',
+				RTLMD_PROMPT_OUT: outFile
+			}),
+			windowsHide: true,
+			timeout: 120000
+		});
+		if (!fs.existsSync(outFile)) return null;
+		const text = fs.readFileSync(outFile, 'utf8');
+		if (text.indexOf('OK:') === 0) return text.slice(3);
+		return null;
+	} catch (e) {
+		return null;
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+function nativePrompt(message, defaultValue) {
+	const msg = String(message || '');
+	const def = String(defaultValue || '');
+	if (process.platform === 'win32') return windowsPrompt(msg, def);
+	if (process.platform === 'darwin') {
+		try {
+			const out = execFileSync('osascript', [
+				'-e', 'text returned of (display dialog (system attribute "RTLMD_PROMPT_MSG") default answer (system attribute "RTLMD_PROMPT_DEFAULT") with title "Markdown Tools")'
+			], {
+				encoding: 'utf8',
+				env: Object.assign({}, process.env, {
+					RTLMD_PROMPT_MSG: msg,
+					RTLMD_PROMPT_DEFAULT: def
+				}),
+				timeout: 120000
+			});
+			return String(out).replace(/\n$/, '');
+		} catch (e) {
+			return null;
+		}
+	}
+	try {
+		const out = execFileSync('zenity', [
+			'--entry',
+			'--title=Markdown Tools',
+			'--text=' + msg,
+			'--entry-text=' + def
+		], { encoding: 'utf8', timeout: 120000 });
+		return String(out).replace(/\n$/, '');
+	} catch (e) {
+		return null;
+	}
+}
+
+ipcMain.on('rtlmd:confirm', function (event, message) {
+	event.returnValue = nativeConfirm(message);
+});
+
+ipcMain.on('rtlmd:alert', function (event, message) {
+	nativeAlert(message);
+	event.returnValue = true;
+});
+
+ipcMain.on('rtlmd:prompt', function (event, payload) {
+	const body = payload && typeof payload === 'object' ? payload : {};
+	event.returnValue = nativePrompt(body.message, body.defaultValue);
+});
 
 ipcMain.handle('rtlmd:open-file-dialog', async function () {
 	if (!mainWindow || mainWindow.isDestroyed()) {
