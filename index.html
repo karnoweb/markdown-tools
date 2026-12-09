@@ -21,7 +21,7 @@
 		<script>
 		(function () {
 			/* Bump RTLMD_ASSET_VER when CSS/JS changes (same ?v= on all app stylesheets + bundle). */
-			window.RTLMD_ASSET_VER = '20';
+			window.RTLMD_ASSET_VER = '22';
 			var PREFS_VER = '3';
 			try {
 				if (localStorage.getItem('rtlmd-prefs-ver') !== PREFS_VER) {
@@ -59,15 +59,15 @@
 		<link id="prism-theme" href="assets/vendor/prism/themes/prism-tomorrow.min.css" rel="stylesheet">
 		<link href="assets/vendor/tailwind.css" rel="stylesheet">
 		<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
-		<link rel="stylesheet" href="app/css/00-tokens-base.css?v=20">
-		<link rel="stylesheet" href="app/css/01-appbar.css?v=20">
-		<link rel="stylesheet" href="app/css/02-sidebar.css?v=20">
-		<link rel="stylesheet" href="app/css/03-editor.css?v=20">
-		<link rel="stylesheet" href="app/css/04-fullview.css?v=20">
-		<link rel="stylesheet" href="app/css/05-preview.css?v=20">
-		<link rel="stylesheet" href="app/css/06-responsive.css?v=20">
-		<link rel="stylesheet" href="app/css/07-components.css?v=20">
-		<link rel="stylesheet" href="app/css/08-settings.css?v=20">
+		<link rel="stylesheet" href="app/css/00-tokens-base.css?v=22">
+		<link rel="stylesheet" href="app/css/01-appbar.css?v=22">
+		<link rel="stylesheet" href="app/css/02-sidebar.css?v=22">
+		<link rel="stylesheet" href="app/css/03-editor.css?v=22">
+		<link rel="stylesheet" href="app/css/04-fullview.css?v=22">
+		<link rel="stylesheet" href="app/css/05-preview.css?v=22">
+		<link rel="stylesheet" href="app/css/06-responsive.css?v=22">
+		<link rel="stylesheet" href="app/css/07-components.css?v=22">
+		<link rel="stylesheet" href="app/css/08-settings.css?v=22">
 	</head>
 	<body>
 		<header id="header" class="app-bar">
@@ -143,7 +143,7 @@
 					<span class="sr-only" data-i18n="viewMode">View mode</span>
 					<select id="header-viewmode" class="select select-sm select-bordered" aria-label="View mode">
 						<option value="split" data-i18n="viewModeSplit">Split</option>
-						<option value="live" data-i18n="viewModeLive">Live</option>
+						<option value="live" data-i18n="viewModeLive">Preview only</option>
 					</select>
 				</label>
 
@@ -200,7 +200,7 @@
 					<span class="sidebar-title" data-i18n="files">Files</span>
 					<div class="sidebar-head-actions">
 						<details class="more-menu" id="sidebar-more">
-							<summary class="icon-btn-xs" data-i18n-title="more" title="More" aria-label="More">⋯</summary>
+							<summary class="icon-btn-xs" data-i18n-title="more" title="More" aria-label="More"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary>
 							<div class="more-menu-panel">
 								<button type="button" id="doc-open-folder" class="more-menu-item" data-i18n="openFolder">Open folder</button>
 								<button type="button" id="doc-backup-export" class="more-menu-item" data-i18n="backupExport">Export backup</button>
@@ -279,9 +279,10 @@
 				<div class="editor-pane editor-pane--preview">
 					<div class="pane-header pane-header--preview">
 						<span class="preview-header-start">
-							<button type="button" id="toc-toggle" class="icon-btn-xs toc-toggle-btn hidden" data-i18n-title="toc" title="Contents" aria-label="Contents" aria-pressed="false">&#9776;</button>
+							<button type="button" id="toc-toggle" class="icon-btn-xs toc-toggle-btn hidden" data-i18n-title="toc" title="Contents" aria-label="Contents" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 6h16M4 12h16M4 18h7"/></svg></button>
 							<span data-i18n="preview">Preview</span>
 							<span class="preview-header-actions">
+								<button type="button" id="btn-read-mark-jump" class="icon-btn-xs hidden" data-i18n-title="readMarkJump" data-i18n-aria="readMarkJump" title="Jump to continue mark" aria-label="Jump to continue mark"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M6 4.5h12A1.5 1.5 0 0119.5 6v14.25L12 16.5l-7.5 3.75V6A1.5 1.5 0 016 4.5z"/></svg></button>
 								<button type="button" id="btn-copy-doc" class="icon-btn-xs" data-i18n-title="copyDocHint" title="Copy entire document as Markdown" aria-label="Copy document">
 									<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
 								</button>
@@ -292,7 +293,7 @@
 						</span>
 						<span id="live-hint" class="live-hint hidden" role="status"></span>
 						<details class="more-menu export-more">
-							<summary class="icon-btn-xs" data-i18n-title="export" title="Export" aria-label="Export">⋯</summary>
+							<summary class="icon-btn-xs" data-i18n-title="export" title="Export" aria-label="Export"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary>
 							<div class="more-menu-panel">
 								<button type="button" class="more-menu-item" data-export="html" title="Download HTML">HTML</button>
 								<button type="button" class="more-menu-item" data-export="markdown" title="Download Markdown">Markdown</button>
@@ -320,7 +321,7 @@
 						<nav id="preview-toc" class="preview-toc hidden" aria-label="Table of contents">
 							<div class="toc-heading">
 								<span data-i18n="toc">Contents</span>
-								<button type="button" id="toc-close" class="toc-close" data-i18n-title="close" title="Close" aria-label="Close">&times;</button>
+								<button type="button" id="toc-close" class="icon-btn-xs toc-close" data-i18n-title="close" title="Close" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M6 18L18 6M6 6l12 12"/></svg></button>
 							</div>
 						</nav>
 						<div id="output" class="markdown-body"></div>
@@ -396,6 +397,6 @@
 		<script src="assets/vendor/mermaid/mermaid.min.js"></script>
 		<script src="assets/vendor/html-to-image/html-to-image.js"></script>
 		<script src="assets/vendor/katex/katex.min.js"></script>
-		<script src="app/js/rtlmd.bundle.js?v=20"></script>
+		<script src="app/js/rtlmd.bundle.js?v=22"></script>
 	</body>
 </html>

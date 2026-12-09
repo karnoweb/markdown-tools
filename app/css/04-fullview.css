@@ -197,7 +197,7 @@ body.live-mode #output .live-src:hover {
 
 body.live-mode #output:empty {
   min-height: 40vh;
-  cursor: text;
+  cursor: default;
 }
 
 body.live-mode #output:empty::before {

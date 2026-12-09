@@ -1046,8 +1046,11 @@
 				.attr('aria-label', groupLabel('assignGroup'));
 
 			var $actions = $('<div class="doc-actions"></div>');
-			var $menu = $('<details class="more-menu doc-more"><summary class="icon-btn-xs">⋯</summary><div class="more-menu-panel"></div></details>');
-			$menu.find('summary').attr('aria-label', groupLabel('more'));
+			var $menu = $('<details class="more-menu doc-more"><summary class="icon-btn-xs"></summary><div class="more-menu-panel"></div></details>');
+			$menu.find('summary')
+				.attr('title', groupLabel('more'))
+				.attr('aria-label', groupLabel('more'))
+				.html('<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>');
 			$menu.find('.more-menu-panel').append(
 				$pin.text('').append(document.createTextNode(doc.pinned ? groupLabel('unlockDoc') : groupLabel('lockDoc'))).addClass('more-menu-item'),
 				$group.text(groupLabel('assignGroup')).addClass('more-menu-item'),

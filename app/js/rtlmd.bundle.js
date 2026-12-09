@@ -250,7 +250,12 @@
 	};
 
 	renderer.listitem = function (text) {
-		return '<li' + dirAttr() + '>' + text + '</li>';
+		var task = /type=(["'])checkbox\1/.test(text);
+		return '<li' + (task ? ' class="task-item"' : '') + dirAttr() + '>' + text + '</li>';
+	};
+
+	renderer.checkbox = function (checked) {
+		return '<input type="checkbox"' + (checked ? ' checked' : '') + '> ';
 	};
 
 	renderer.list = function (body, ordered) {
@@ -2544,8 +2549,11 @@
 				.attr('aria-label', groupLabel('assignGroup'));
 
 			var $actions = $('<div class="doc-actions"></div>');
-			var $menu = $('<details class="more-menu doc-more"><summary class="icon-btn-xs">⋯</summary><div class="more-menu-panel"></div></details>');
-			$menu.find('summary').attr('aria-label', groupLabel('more'));
+			var $menu = $('<details class="more-menu doc-more"><summary class="icon-btn-xs"></summary><div class="more-menu-panel"></div></details>');
+			$menu.find('summary')
+				.attr('title', groupLabel('more'))
+				.attr('aria-label', groupLabel('more'))
+				.html('<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>');
 			$menu.find('.more-menu-panel').append(
 				$pin.text('').append(document.createTextNode(doc.pinned ? groupLabel('unlockDoc') : groupLabel('lockDoc'))).addClass('more-menu-item'),
 				$group.text(groupLabel('assignGroup')).addClass('more-menu-item'),
@@ -3106,28 +3114,39 @@
 		}
 	}
 
+	var CODE_COPY_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>';
+
 	function attachCodeCopyButtons() {
+		var copyLabel = typeof t === 'function' ? t('copyCode') : 'Copy code';
+		var doneLabel = typeof t === 'function' ? t('copyDocDone') : 'Copied';
+		var failLabel = typeof t === 'function' ? t('copyDocFail') : 'Copy failed';
 		$('#output pre.code-block').each(function () {
 			var pre = this;
 			if (pre.querySelector('.code-copy')) return;
 			var btn = document.createElement('button');
 			btn.type = 'button';
 			btn.className = 'code-copy';
-			btn.textContent = 'Copy';
-			btn.setAttribute('aria-label', 'Copy code');
+			btn.innerHTML = CODE_COPY_SVG;
+			btn.setAttribute('title', copyLabel);
+			btn.setAttribute('aria-label', copyLabel);
 			btn.addEventListener('click', function () {
 				var code = pre.querySelector('code');
 				var text = code ? code.textContent : '';
 				copyText(text).then(function () {
-					btn.textContent = 'Copied';
 					btn.classList.add('is-copied');
+					btn.setAttribute('title', doneLabel);
+					btn.setAttribute('aria-label', doneLabel);
 					setTimeout(function () {
-						btn.textContent = 'Copy';
 						btn.classList.remove('is-copied');
+						btn.setAttribute('title', copyLabel);
+						btn.setAttribute('aria-label', copyLabel);
 					}, 1200);
 				}).catch(function () {
-					btn.textContent = 'Failed';
-					setTimeout(function () { btn.textContent = 'Copy'; }, 1200);
+					btn.setAttribute('title', failLabel);
+					setTimeout(function () {
+						btn.setAttribute('title', copyLabel);
+						btn.setAttribute('aria-label', copyLabel);
+					}, 1200);
 				});
 			});
 			pre.insertBefore(btn, pre.firstChild);
@@ -4201,6 +4220,7 @@
 			folderNeedsPermission: 'Folder permission expired. Open the folder again.',
 			folderOpenFailed: 'Could not open that file.',
 			readMark: 'Continue from here', readMarkClear: 'Clear continue mark',
+			readMarkJump: 'Jump to continue mark', copyCode: 'Copy code',
 			charCount: 'chars', readTime: 'min read', readTimeShort: 'm',
 			unsavedDiskLeave: 'This file has unsaved changes on disk. Leave anyway?',
 			saveHint: 'Save to disk (Ctrl+S). A restore point is saved automatically.',
@@ -4237,6 +4257,7 @@
 			folderNeedsPermission: 'اجازهٔ پوشه منقضی شده. پوشه را دوباره باز کنید.',
 			folderOpenFailed: 'باز کردن این فایل نشد.',
 			readMark: 'ادامه از اینجا', readMarkClear: 'برداشتن علامت ادامه',
+			readMarkJump: 'برو به علامت ادامه', copyCode: 'کپی کد',
 			charCount: 'کاراکتر', readTime: 'دقیقه مطالعه', readTimeShort: 'د',
 			unsavedDiskLeave: 'تغییرات ذخیره‌نشده روی دیسک دارید. خارج شوید؟',
 			saveHint: 'ذخیره روی دیسک (Ctrl+S). نسخهٔ بازیابی خودکار گرفته می‌شود.',
@@ -4693,6 +4714,7 @@
 			btn.title = on ? clearLabel : markLabel;
 			h.insertBefore(btn, h.firstChild);
 		});
+		syncReadMarkJump();
 	}
 
 	function toggleReadMark(h) {
@@ -4707,9 +4729,14 @@
 		if (typeof buildTocFromHtml === 'function') buildTocFromHtml();
 	}
 
-	function scrollPendingReadMark() {
-		if (!window.rtlmdPendingReadScroll) return;
-		window.rtlmdPendingReadScroll = false;
+	function syncReadMarkJump() {
+		var btn = document.getElementById('btn-read-mark-jump');
+		if (!btn) return;
+		var doc = api && api.findDoc(api.docsState.activeId);
+		btn.classList.toggle('hidden', !(doc && normalizeReadMark(doc.readMark)));
+	}
+
+	function scrollToReadMark() {
 		if (!api) return;
 		var doc = api.findDoc(api.docsState.activeId);
 		if (!doc || !doc.readMark) return;
@@ -4725,7 +4752,18 @@
 		}
 	}
 
+	function scrollPendingReadMark() {
+		if (!window.rtlmdPendingReadScroll) return;
+		window.rtlmdPendingReadScroll = false;
+		scrollToReadMark();
+	}
+
 	function bindReadMarks() {
+		var jump = document.getElementById('btn-read-mark-jump');
+		if (jump && jump.getAttribute('data-bound') !== '1') {
+			jump.setAttribute('data-bound', '1');
+			jump.addEventListener('click', scrollToReadMark);
+		}
 		var out = document.getElementById('output');
 		if (!out || out.getAttribute('data-read-mark-bound') === '1') return;
 		out.setAttribute('data-read-mark-bound', '1');
@@ -5047,7 +5085,7 @@
 		copyDocDone: 'Copied',
 		copyDocFail: 'Copy failed',
 		viewMode: 'View mode', viewModeSplit: 'Split (editor + preview)',
-		viewModeLive: 'Live (edit the preview directly)',
+		viewModeLive: 'Live (preview only)',
 		liveUnmapped: 'Live editing unavailable for this document (unsupported structure). Switch to Split mode.',
 		livePasteHint: 'Paste Markdown here (Ctrl+V) or click to start typing',
 		liveSrcHint: 'Double-click or click </> to edit Markdown source',
@@ -5064,7 +5102,7 @@
 		copyDocDone: 'کپی شد',
 		copyDocFail: 'کپی ناموفق',
 		viewMode: 'حالت نمایش', viewModeSplit: 'دوتایی (ویرایشگر + پیش‌نمایش)',
-		viewModeLive: 'زنده (ویرایش مستقیم پیش‌نمایش)',
+		viewModeLive: 'زنده (فقط پیش‌نمایش)',
 		liveUnmapped: 'ویرایش زنده برای این سند ممکن نیست (ساختار پشتیبانی‌نشده). به حالت دوتایی بروید.',
 		livePasteHint: 'Markdown را اینجا پیست کنید (Ctrl+V) یا شروع به نوشتن کنید',
 		liveSrcHint: 'دوبار کلیک یا دکمه </> برای ویرایش سورس Markdown',
@@ -5214,63 +5252,54 @@
 		el.classList.toggle('hidden', !text);
 	}
 
+	function enablePreviewTasks(out) {
+		var boxes = out.querySelectorAll('li input[type="checkbox"]');
+		for (var i = 0; i < boxes.length; i++) {
+			boxes[i].disabled = false;
+			boxes[i].removeAttribute('disabled');
+			boxes[i].setAttribute('contenteditable', 'false');
+		}
+	}
+
+	/* Flip the Nth GFM task marker only. Fenced code is skipped so a sample
+	   "- [ ]" inside a code block cannot steal the checkbox's index. */
+	function replaceTaskCheck(src, index, checked) {
+		var lines = String(src).split('\n');
+		var n = -1;
+		var fence = '';
+		var re = /^([ \t]*(?:>[ \t]*)*(?:[-*+]|\d+[.)])[ \t]+)\[[ xX]\]/;
+		for (var i = 0; i < lines.length; i++) {
+			var line = lines[i];
+			var probe = line.replace(/\r$/, '');
+			var fm = probe.match(/^(`{3,}|~{3,})/);
+			if (fm) {
+				var ch = fm[1].charAt(0);
+				if (!fence) fence = ch;
+				else if (ch === fence) fence = '';
+				continue;
+			}
+			if (fence) continue;
+			var m = probe.match(re);
+			if (!m) continue;
+			n++;
+			if (n !== index) continue;
+			var updated = probe.replace(re, m[1] + '[' + (checked ? 'x' : ' ') + ']');
+			if (line.charAt(line.length - 1) === '\r') updated += '\r';
+			lines[i] = updated;
+			return lines.join('\n');
+		}
+		return null;
+	}
+
 	function liveAfterPreview() {
 		var out = liveOut();
 		if (!out) return;
-		if (!liveActive()) {
-			liveSetHint('');
-			out.removeAttribute('data-empty-hint');
-			return;
-		}
-		var src = $editor.val();
-		out.setAttribute('data-empty-hint', src.trim() ? '' : t('livePasteHint'));
-		var ranges = liveBlockRanges(src);
-		var kids = out.children;
-		if (!ranges || ranges.length !== kids.length) {
-			liveSetHint(t('liveUnmapped'));
-			return;
-		}
+		enablePreviewTasks(out);
+		/* Both view modes are read-only. Checkboxes and continue-marks stay interactive. */
 		liveSetHint('');
-		var locked = liveLocked();
-		var canEdit = !!liveTurndown && !locked;
-		for (var i = 0; i < kids.length; i++) {
-			var kid = kids[i];
-			kid.setAttribute('data-src-start', String(ranges[i].start));
-			kid.setAttribute('data-src-end', String(ranges[i].end));
-			kid.setAttribute('data-src-type', ranges[i].type);
-			if (!canEdit) continue;
-			if (liveIsEditable(kid)) {
-				kid.setAttribute('contenteditable', 'true');
-				kid.setAttribute('spellcheck', 'false');
-			} else {
-				kid.classList.add('live-src');
-				kid.setAttribute('title', t('liveSrcHint'));
-			}
-		}
-		if (liveFocusStart !== null) {
-			var want = String(liveFocusStart);
-			liveFocusStart = null;
-			for (var j = 0; j < kids.length; j++) {
-				if (kids[j].getAttribute('data-src-start') !== want) continue;
-				var target = kids[j];
-				if (target.getAttribute('contenteditable') !== 'true') break;
-				if (src.slice(ranges[j].start, ranges[j].end) === LIVE_PLACEHOLDER) {
-					target.innerHTML = '';
-					target.setAttribute('data-live-ph', '');
-					/* dirty on purpose: if left empty, focusout removes the placeholder block */
-					target.__liveDirty = true;
-				}
-				target.focus();
-				var sel = window.getSelection();
-				var range = document.createRange();
-				range.selectNodeContents(target);
-				range.collapse(true);
-				sel.removeAllRanges();
-				sel.addRange(range);
-				if (target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });
-				break;
-			}
-		}
+		out.removeAttribute('data-empty-hint');
+		hideBlockChip();
+		hideInlineToolbar();
 	}
 
 	/* ── Source writes ── */
@@ -5751,57 +5780,52 @@
 			else document.execCommand('insertText', false, text);
 		});
 
-		out.addEventListener('dblclick', function (e) {
-			if (liveLocked()) return;
-			if (e.target.closest('a,button,.code-copy,.mermaid-toolbar,.mermaid-viewport')) return;
-			if (liveActive()) {
-				var liveBlock = liveBlockFor(e.target);
-				if (liveBlock && liveBlock.classList.contains('live-src')) {
-					e.preventDefault();
-					liveEditSource(liveBlock);
-				}
+		out.addEventListener('change', function (e) {
+			var input = e.target;
+			if (!input || input.type !== 'checkbox' || !input.closest || !input.closest('li')) return;
+			if (liveLocked()) {
+				input.checked = !input.checked;
 				return;
 			}
-			var block = previewBlockFor(e.target);
-			if (!block) return;
-			e.preventDefault();
-			splitEditBlock(block);
-		});
-
-		/* Paste with nothing focused (the "paste a whole .md" case) → append as blocks. */
-		document.addEventListener('paste', function (e) {
-			if (!liveActive() || liveLocked()) return;
-			var tgt = e.target;
-			if (tgt && tgt.closest && tgt.closest('input,textarea,select,dialog,[contenteditable="true"]')) return;
-			var text = e.clipboardData && e.clipboardData.getData('text/plain');
-			if (!text) return;
-			e.preventDefault();
-			liveAppendMarkdown(text);
-		});
-
-		/* Click on the empty-state hint: create the first paragraph. */
-		out.addEventListener('click', function (e) {
-			if (!liveActive() || liveLocked() || e.target !== out || $editor.val().trim()) return;
-			$editor.val(LIVE_PLACEHOLDER + '\n');
-			liveFocusStart = 0;
-			renderPreview();
+			var boxes = out.querySelectorAll('li input[type="checkbox"]');
+			var index = -1;
+			for (var i = 0; i < boxes.length; i++) {
+				if (boxes[i] === input) { index = i; break; }
+			}
+			if (index < 0) return;
+			var next = replaceTaskCheck($editor.val(), index, input.checked);
+			if (next == null) {
+				input.checked = !input.checked;
+				return;
+			}
+			if (next === $editor.val()) return;
+			clearTimeout(liveInputTimer);
+			var top = out.scrollTop;
+			var left = out.scrollLeft;
+			var ta = $editor[0];
+			var ss = ta ? ta.selectionStart : null;
+			var se = ta ? ta.selectionEnd : null;
+			$editor.val(next);
+			if (ta && ss != null) {
+				ta.selectionStart = ss;
+				ta.selectionEnd = se;
+			}
+			onEditorChange();
+			requestAnimationFrame(function () {
+				var box = document.getElementById('output');
+				if (!box) return;
+				box.scrollTop = top;
+				box.scrollLeft = left;
+			});
 		});
 
 		document.addEventListener('selectionchange', function () {
 			if (!liveActive()) return;
-			updateInlineToolbarPosition();
+			hideInlineToolbar();
 		});
 
-		out.addEventListener('mousemove', function (e) {
-			if (liveLocked()) return;
-			var block = previewBlockFor(e.target);
-			if (!block) {
-				hideBlockChip();
-				return;
-			}
-			if (block !== hoveredBlock || (blockChipEl && blockChipEl.classList.contains('hidden'))) {
-				positionBlockChip(block);
-			}
+		out.addEventListener('mousemove', function () {
+			hideBlockChip();
 		});
 
 		out.addEventListener('mouseleave', function (e) {
@@ -5857,9 +5881,6 @@
 		var sel = document.getElementById('header-viewmode');
 		if (sel) sel.value = mode;
 		liveBindEvents();
-		if (mode === 'live') {
-			liveEnsureTurndown().then(liveAfterPreview, function () {});
-		}
 		if (!skipRender && api && api.renderPreview) api.renderPreview();
 	}
 

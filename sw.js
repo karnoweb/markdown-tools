@@ -1,6 +1,6 @@
 'use strict';
 
-var CACHE_NAME = 'rtlmd-v35';
+var CACHE_NAME = 'rtlmd-v37';
 var PRECACHE = [
 	'./',
 	'./index.html',

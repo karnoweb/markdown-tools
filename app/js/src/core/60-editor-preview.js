@@ -22,28 +22,39 @@
 		}
 	}
 
+	var CODE_COPY_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>';
+
 	function attachCodeCopyButtons() {
+		var copyLabel = typeof t === 'function' ? t('copyCode') : 'Copy code';
+		var doneLabel = typeof t === 'function' ? t('copyDocDone') : 'Copied';
+		var failLabel = typeof t === 'function' ? t('copyDocFail') : 'Copy failed';
 		$('#output pre.code-block').each(function () {
 			var pre = this;
 			if (pre.querySelector('.code-copy')) return;
 			var btn = document.createElement('button');
 			btn.type = 'button';
 			btn.className = 'code-copy';
-			btn.textContent = 'Copy';
-			btn.setAttribute('aria-label', 'Copy code');
+			btn.innerHTML = CODE_COPY_SVG;
+			btn.setAttribute('title', copyLabel);
+			btn.setAttribute('aria-label', copyLabel);
 			btn.addEventListener('click', function () {
 				var code = pre.querySelector('code');
 				var text = code ? code.textContent : '';
 				copyText(text).then(function () {
-					btn.textContent = 'Copied';
 					btn.classList.add('is-copied');
+					btn.setAttribute('title', doneLabel);
+					btn.setAttribute('aria-label', doneLabel);
 					setTimeout(function () {
-						btn.textContent = 'Copy';
 						btn.classList.remove('is-copied');
+						btn.setAttribute('title', copyLabel);
+						btn.setAttribute('aria-label', copyLabel);
 					}, 1200);
 				}).catch(function () {
-					btn.textContent = 'Failed';
-					setTimeout(function () { btn.textContent = 'Copy'; }, 1200);
+					btn.setAttribute('title', failLabel);
+					setTimeout(function () {
+						btn.setAttribute('title', copyLabel);
+						btn.setAttribute('aria-label', copyLabel);
+					}, 1200);
 				});
 			});
 			pre.insertBefore(btn, pre.firstChild);

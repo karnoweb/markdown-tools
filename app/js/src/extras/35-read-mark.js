@@ -46,6 +46,7 @@
 			btn.title = on ? clearLabel : markLabel;
 			h.insertBefore(btn, h.firstChild);
 		});
+		syncReadMarkJump();
 	}
 
 	function toggleReadMark(h) {
@@ -60,9 +61,14 @@
 		if (typeof buildTocFromHtml === 'function') buildTocFromHtml();
 	}
 
-	function scrollPendingReadMark() {
-		if (!window.rtlmdPendingReadScroll) return;
-		window.rtlmdPendingReadScroll = false;
+	function syncReadMarkJump() {
+		var btn = document.getElementById('btn-read-mark-jump');
+		if (!btn) return;
+		var doc = api && api.findDoc(api.docsState.activeId);
+		btn.classList.toggle('hidden', !(doc && normalizeReadMark(doc.readMark)));
+	}
+
+	function scrollToReadMark() {
 		if (!api) return;
 		var doc = api.findDoc(api.docsState.activeId);
 		if (!doc || !doc.readMark) return;
@@ -78,7 +84,18 @@
 		}
 	}
 
+	function scrollPendingReadMark() {
+		if (!window.rtlmdPendingReadScroll) return;
+		window.rtlmdPendingReadScroll = false;
+		scrollToReadMark();
+	}
+
 	function bindReadMarks() {
+		var jump = document.getElementById('btn-read-mark-jump');
+		if (jump && jump.getAttribute('data-bound') !== '1') {
+			jump.setAttribute('data-bound', '1');
+			jump.addEventListener('click', scrollToReadMark);
+		}
 		var out = document.getElementById('output');
 		if (!out || out.getAttribute('data-read-mark-bound') === '1') return;
 		out.setAttribute('data-read-mark-bound', '1');

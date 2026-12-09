@@ -15,7 +15,12 @@
 	};
 
 	renderer.listitem = function (text) {
-		return '<li' + dirAttr() + '>' + text + '</li>';
+		var task = /type=(["'])checkbox\1/.test(text);
+		return '<li' + (task ? ' class="task-item"' : '') + dirAttr() + '>' + text + '</li>';
+	};
+
+	renderer.checkbox = function (checked) {
+		return '<input type="checkbox"' + (checked ? ' checked' : '') + '> ';
 	};
 
 	renderer.list = function (body, ordered) {

@@ -29,7 +29,7 @@
 		copyDocDone: 'Copied',
 		copyDocFail: 'Copy failed',
 		viewMode: 'View mode', viewModeSplit: 'Split (editor + preview)',
-		viewModeLive: 'Live (edit the preview directly)',
+		viewModeLive: 'Live (preview only)',
 		liveUnmapped: 'Live editing unavailable for this document (unsupported structure). Switch to Split mode.',
 		livePasteHint: 'Paste Markdown here (Ctrl+V) or click to start typing',
 		liveSrcHint: 'Double-click or click </> to edit Markdown source',
@@ -46,7 +46,7 @@
 		copyDocDone: 'کپی شد',
 		copyDocFail: 'کپی ناموفق',
 		viewMode: 'حالت نمایش', viewModeSplit: 'دوتایی (ویرایشگر + پیش‌نمایش)',
-		viewModeLive: 'زنده (ویرایش مستقیم پیش‌نمایش)',
+		viewModeLive: 'زنده (فقط پیش‌نمایش)',
 		liveUnmapped: 'ویرایش زنده برای این سند ممکن نیست (ساختار پشتیبانی‌نشده). به حالت دوتایی بروید.',
 		livePasteHint: 'Markdown را اینجا پیست کنید (Ctrl+V) یا شروع به نوشتن کنید',
 		liveSrcHint: 'دوبار کلیک یا دکمه </> برای ویرایش سورس Markdown',
@@ -196,63 +196,54 @@
 		el.classList.toggle('hidden', !text);
 	}
 
+	function enablePreviewTasks(out) {
+		var boxes = out.querySelectorAll('li input[type="checkbox"]');
+		for (var i = 0; i < boxes.length; i++) {
+			boxes[i].disabled = false;
+			boxes[i].removeAttribute('disabled');
+			boxes[i].setAttribute('contenteditable', 'false');
+		}
+	}
+
+	/* Flip the Nth GFM task marker only. Fenced code is skipped so a sample
+	   "- [ ]" inside a code block cannot steal the checkbox's index. */
+	function replaceTaskCheck(src, index, checked) {
+		var lines = String(src).split('\n');
+		var n = -1;
+		var fence = '';
+		var re = /^([ \t]*(?:>[ \t]*)*(?:[-*+]|\d+[.)])[ \t]+)\[[ xX]\]/;
+		for (var i = 0; i < lines.length; i++) {
+			var line = lines[i];
+			var probe = line.replace(/\r$/, '');
+			var fm = probe.match(/^(`{3,}|~{3,})/);
+			if (fm) {
+				var ch = fm[1].charAt(0);
+				if (!fence) fence = ch;
+				else if (ch === fence) fence = '';
+				continue;
+			}
+			if (fence) continue;
+			var m = probe.match(re);
+			if (!m) continue;
+			n++;
+			if (n !== index) continue;
+			var updated = probe.replace(re, m[1] + '[' + (checked ? 'x' : ' ') + ']');
+			if (line.charAt(line.length - 1) === '\r') updated += '\r';
+			lines[i] = updated;
+			return lines.join('\n');
+		}
+		return null;
+	}
+
 	function liveAfterPreview() {
 		var out = liveOut();
 		if (!out) return;
-		if (!liveActive()) {
-			liveSetHint('');
-			out.removeAttribute('data-empty-hint');
-			return;
-		}
-		var src = $editor.val();
-		out.setAttribute('data-empty-hint', src.trim() ? '' : t('livePasteHint'));
-		var ranges = liveBlockRanges(src);
-		var kids = out.children;
-		if (!ranges || ranges.length !== kids.length) {
-			liveSetHint(t('liveUnmapped'));
-			return;
-		}
+		enablePreviewTasks(out);
+		/* Both view modes are read-only. Checkboxes and continue-marks stay interactive. */
 		liveSetHint('');
-		var locked = liveLocked();
-		var canEdit = !!liveTurndown && !locked;
-		for (var i = 0; i < kids.length; i++) {
-			var kid = kids[i];
-			kid.setAttribute('data-src-start', String(ranges[i].start));
-			kid.setAttribute('data-src-end', String(ranges[i].end));
-			kid.setAttribute('data-src-type', ranges[i].type);
-			if (!canEdit) continue;
-			if (liveIsEditable(kid)) {
-				kid.setAttribute('contenteditable', 'true');
-				kid.setAttribute('spellcheck', 'false');
-			} else {
-				kid.classList.add('live-src');
-				kid.setAttribute('title', t('liveSrcHint'));
-			}
-		}
-		if (liveFocusStart !== null) {
-			var want = String(liveFocusStart);
-			liveFocusStart = null;
-			for (var j = 0; j < kids.length; j++) {
-				if (kids[j].getAttribute('data-src-start') !== want) continue;
-				var target = kids[j];
-				if (target.getAttribute('contenteditable') !== 'true') break;
-				if (src.slice(ranges[j].start, ranges[j].end) === LIVE_PLACEHOLDER) {
-					target.innerHTML = '';
-					target.setAttribute('data-live-ph', '');
-					/* dirty on purpose: if left empty, focusout removes the placeholder block */
-					target.__liveDirty = true;
-				}
-				target.focus();
-				var sel = window.getSelection();
-				var range = document.createRange();
-				range.selectNodeContents(target);
-				range.collapse(true);
-				sel.removeAllRanges();
-				sel.addRange(range);
-				if (target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });
-				break;
-			}
-		}
+		out.removeAttribute('data-empty-hint');
+		hideBlockChip();
+		hideInlineToolbar();
 	}
 
 	/* ── Source writes ── */
@@ -733,57 +724,52 @@
 			else document.execCommand('insertText', false, text);
 		});
 
-		out.addEventListener('dblclick', function (e) {
-			if (liveLocked()) return;
-			if (e.target.closest('a,button,.code-copy,.mermaid-toolbar,.mermaid-viewport')) return;
-			if (liveActive()) {
-				var liveBlock = liveBlockFor(e.target);
-				if (liveBlock && liveBlock.classList.contains('live-src')) {
-					e.preventDefault();
-					liveEditSource(liveBlock);
-				}
+		out.addEventListener('change', function (e) {
+			var input = e.target;
+			if (!input || input.type !== 'checkbox' || !input.closest || !input.closest('li')) return;
+			if (liveLocked()) {
+				input.checked = !input.checked;
 				return;
 			}
-			var block = previewBlockFor(e.target);
-			if (!block) return;
-			e.preventDefault();
-			splitEditBlock(block);
-		});
-
-		/* Paste with nothing focused (the "paste a whole .md" case) → append as blocks. */
-		document.addEventListener('paste', function (e) {
-			if (!liveActive() || liveLocked()) return;
-			var tgt = e.target;
-			if (tgt && tgt.closest && tgt.closest('input,textarea,select,dialog,[contenteditable="true"]')) return;
-			var text = e.clipboardData && e.clipboardData.getData('text/plain');
-			if (!text) return;
-			e.preventDefault();
-			liveAppendMarkdown(text);
-		});
-
-		/* Click on the empty-state hint: create the first paragraph. */
-		out.addEventListener('click', function (e) {
-			if (!liveActive() || liveLocked() || e.target !== out || $editor.val().trim()) return;
-			$editor.val(LIVE_PLACEHOLDER + '\n');
-			liveFocusStart = 0;
-			renderPreview();
+			var boxes = out.querySelectorAll('li input[type="checkbox"]');
+			var index = -1;
+			for (var i = 0; i < boxes.length; i++) {
+				if (boxes[i] === input) { index = i; break; }
+			}
+			if (index < 0) return;
+			var next = replaceTaskCheck($editor.val(), index, input.checked);
+			if (next == null) {
+				input.checked = !input.checked;
+				return;
+			}
+			if (next === $editor.val()) return;
+			clearTimeout(liveInputTimer);
+			var top = out.scrollTop;
+			var left = out.scrollLeft;
+			var ta = $editor[0];
+			var ss = ta ? ta.selectionStart : null;
+			var se = ta ? ta.selectionEnd : null;
+			$editor.val(next);
+			if (ta && ss != null) {
+				ta.selectionStart = ss;
+				ta.selectionEnd = se;
+			}
+			onEditorChange();
+			requestAnimationFrame(function () {
+				var box = document.getElementById('output');
+				if (!box) return;
+				box.scrollTop = top;
+				box.scrollLeft = left;
+			});
 		});
 
 		document.addEventListener('selectionchange', function () {
 			if (!liveActive()) return;
-			updateInlineToolbarPosition();
+			hideInlineToolbar();
 		});
 
-		out.addEventListener('mousemove', function (e) {
-			if (liveLocked()) return;
-			var block = previewBlockFor(e.target);
-			if (!block) {
-				hideBlockChip();
-				return;
-			}
-			if (block !== hoveredBlock || (blockChipEl && blockChipEl.classList.contains('hidden'))) {
-				positionBlockChip(block);
-			}
+		out.addEventListener('mousemove', function () {
+			hideBlockChip();
 		});
 
 		out.addEventListener('mouseleave', function (e) {
@@ -839,8 +825,5 @@
 		var sel = document.getElementById('header-viewmode');
 		if (sel) sel.value = mode;
 		liveBindEvents();
-		if (mode === 'live') {
-			liveEnsureTurndown().then(liveAfterPreview, function () {});
-		}
 		if (!skipRender && api && api.renderPreview) api.renderPreview();
 	}
