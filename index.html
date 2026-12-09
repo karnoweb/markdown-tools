@@ -21,7 +21,7 @@
 		<script>
 		(function () {
 			/* Bump RTLMD_ASSET_VER when CSS/JS changes (same ?v= on all app stylesheets + bundle). */
-			window.RTLMD_ASSET_VER = '22';
+			window.RTLMD_ASSET_VER = '23';
 			var PREFS_VER = '3';
 			try {
 				if (localStorage.getItem('rtlmd-prefs-ver') !== PREFS_VER) {
@@ -59,15 +59,15 @@
 		<link id="prism-theme" href="assets/vendor/prism/themes/prism-tomorrow.min.css" rel="stylesheet">
 		<link href="assets/vendor/tailwind.css" rel="stylesheet">
 		<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
-		<link rel="stylesheet" href="app/css/00-tokens-base.css?v=22">
-		<link rel="stylesheet" href="app/css/01-appbar.css?v=22">
-		<link rel="stylesheet" href="app/css/02-sidebar.css?v=22">
-		<link rel="stylesheet" href="app/css/03-editor.css?v=22">
-		<link rel="stylesheet" href="app/css/04-fullview.css?v=22">
-		<link rel="stylesheet" href="app/css/05-preview.css?v=22">
-		<link rel="stylesheet" href="app/css/06-responsive.css?v=22">
-		<link rel="stylesheet" href="app/css/07-components.css?v=22">
-		<link rel="stylesheet" href="app/css/08-settings.css?v=22">
+		<link rel="stylesheet" href="app/css/00-tokens-base.css?v=23">
+		<link rel="stylesheet" href="app/css/01-appbar.css?v=23">
+		<link rel="stylesheet" href="app/css/02-sidebar.css?v=23">
+		<link rel="stylesheet" href="app/css/03-editor.css?v=23">
+		<link rel="stylesheet" href="app/css/04-fullview.css?v=23">
+		<link rel="stylesheet" href="app/css/05-preview.css?v=23">
+		<link rel="stylesheet" href="app/css/06-responsive.css?v=23">
+		<link rel="stylesheet" href="app/css/07-components.css?v=23">
+		<link rel="stylesheet" href="app/css/08-settings.css?v=23">
 	</head>
 	<body>
 		<header id="header" class="app-bar">
@@ -143,7 +143,7 @@
 					<span class="sr-only" data-i18n="viewMode">View mode</span>
 					<select id="header-viewmode" class="select select-sm select-bordered" aria-label="View mode">
 						<option value="split" data-i18n="viewModeSplit">Split</option>
-						<option value="live" data-i18n="viewModeLive">Preview only</option>
+						<option value="live" data-i18n="viewModeLive">Live</option>
 					</select>
 				</label>
 
@@ -397,6 +397,6 @@
 		<script src="assets/vendor/mermaid/mermaid.min.js"></script>
 		<script src="assets/vendor/html-to-image/html-to-image.js"></script>
 		<script src="assets/vendor/katex/katex.min.js"></script>
-		<script src="app/js/rtlmd.bundle.js?v=22"></script>
+		<script src="app/js/rtlmd.bundle.js?v=23"></script>
 	</body>
 </html>

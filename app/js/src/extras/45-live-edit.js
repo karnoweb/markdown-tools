@@ -29,7 +29,7 @@
 		copyDocDone: 'Copied',
 		copyDocFail: 'Copy failed',
 		viewMode: 'View mode', viewModeSplit: 'Split (editor + preview)',
-		viewModeLive: 'Live (preview only)',
+		viewModeLive: 'Live (edit the preview directly)',
 		liveUnmapped: 'Live editing unavailable for this document (unsupported structure). Switch to Split mode.',
 		livePasteHint: 'Paste Markdown here (Ctrl+V) or click to start typing',
 		liveSrcHint: 'Double-click or click </> to edit Markdown source',
@@ -46,7 +46,7 @@
 		copyDocDone: 'کپی شد',
 		copyDocFail: 'کپی ناموفق',
 		viewMode: 'حالت نمایش', viewModeSplit: 'دوتایی (ویرایشگر + پیش‌نمایش)',
-		viewModeLive: 'زنده (فقط پیش‌نمایش)',
+		viewModeLive: 'زنده (ویرایش مستقیم پیش‌نمایش)',
 		liveUnmapped: 'ویرایش زنده برای این سند ممکن نیست (ساختار پشتیبانی‌نشده). به حالت دوتایی بروید.',
 		livePasteHint: 'Markdown را اینجا پیست کنید (Ctrl+V) یا شروع به نوشتن کنید',
 		liveSrcHint: 'دوبار کلیک یا دکمه </> برای ویرایش سورس Markdown',
@@ -59,6 +59,11 @@
 
 	function liveActive() {
 		return document.body.classList.contains('live-mode');
+	}
+
+	/* Full preview (the display button) is read-only. Live editing stays on until that is on. */
+	function liveEditing() {
+		return liveActive() && !isFullview();
 	}
 
 	function liveLocked() {
@@ -239,11 +244,62 @@
 		var out = liveOut();
 		if (!out) return;
 		enablePreviewTasks(out);
-		/* Both view modes are read-only. Checkboxes and continue-marks stay interactive. */
+		if (!liveEditing()) {
+			liveSetHint('');
+			out.removeAttribute('data-empty-hint');
+			hideBlockChip();
+			hideInlineToolbar();
+			return;
+		}
+		var src = $editor.val();
+		out.setAttribute('data-empty-hint', src.trim() ? '' : t('livePasteHint'));
+		var ranges = liveBlockRanges(src);
+		var kids = out.children;
+		if (!ranges || ranges.length !== kids.length) {
+			liveSetHint(t('liveUnmapped'));
+			return;
+		}
 		liveSetHint('');
-		out.removeAttribute('data-empty-hint');
-		hideBlockChip();
-		hideInlineToolbar();
+		var locked = liveLocked();
+		var canEdit = !!liveTurndown && !locked;
+		for (var i = 0; i < kids.length; i++) {
+			var kid = kids[i];
+			kid.setAttribute('data-src-start', String(ranges[i].start));
+			kid.setAttribute('data-src-end', String(ranges[i].end));
+			kid.setAttribute('data-src-type', ranges[i].type);
+			if (!canEdit) continue;
+			if (liveIsEditable(kid)) {
+				kid.setAttribute('contenteditable', 'true');
+				kid.setAttribute('spellcheck', 'false');
+			} else {
+				kid.classList.add('live-src');
+				kid.setAttribute('title', t('liveSrcHint'));
+			}
+		}
+		if (liveFocusStart !== null) {
+			var want = String(liveFocusStart);
+			liveFocusStart = null;
+			for (var j = 0; j < kids.length; j++) {
+				if (kids[j].getAttribute('data-src-start') !== want) continue;
+				var target = kids[j];
+				if (target.getAttribute('contenteditable') !== 'true') break;
+				if (src.slice(ranges[j].start, ranges[j].end) === LIVE_PLACEHOLDER) {
+					target.innerHTML = '';
+					target.setAttribute('data-live-ph', '');
+					/* dirty on purpose: if left empty, focusout removes the placeholder block */
+					target.__liveDirty = true;
+				}
+				target.focus();
+				var sel = window.getSelection();
+				var range = document.createRange();
+				range.selectNodeContents(target);
+				range.collapse(true);
+				sel.removeAllRanges();
+				sel.addRange(range);
+				if (target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });
+				break;
+			}
+		}
 	}
 
 	/* ── Source writes ── */
@@ -541,7 +597,7 @@
 				return;
 			}
 
-			if (!liveActive() || block.getAttribute('contenteditable') !== 'true') return;
+			if (!liveEditing() || block.getAttribute('contenteditable') !== 'true') return;
 
 			if (cmd === 'bold' || cmd === 'italic' || cmd === 'strikeThrough') {
 				document.execCommand(cmd, false, null);
@@ -583,7 +639,7 @@
 	}
 
 	function updateInlineToolbarPosition() {
-		if (!liveActive() || liveLocked()) {
+		if (!liveEditing() || liveLocked()) {
 			hideInlineToolbar();
 			return;
 		}
@@ -625,7 +681,7 @@
 		btn.addEventListener('click', function (e) {
 			e.preventDefault();
 			e.stopPropagation();
-			if (!hoveredBlock) return;
+			if (isFullview() || !hoveredBlock) return;
 			if (hoveredBlock.hasAttribute('data-src-start')) {
 				var r = liveRange(hoveredBlock);
 				openBlockSourceEditor(r.start, r.end);
@@ -643,7 +699,7 @@
 	}
 
 	function positionBlockChip(block) {
-		if (!block || liveLocked() || blockSrcDialogOpen) {
+		if (!block || !liveEditing() || liveLocked() || blockSrcDialogOpen) {
 			hideBlockChip();
 			return;
 		}
@@ -666,7 +722,7 @@
 		liveBound = true;
 
 		out.addEventListener('input', function (e) {
-			if (!liveActive() || e.isComposing) return;
+			if (!liveEditing() || e.isComposing) return;
 			var block = liveBlockFor(e.target);
 			if (!block || block.getAttribute('contenteditable') !== 'true') return;
 			block.__liveDirty = true;
@@ -675,7 +731,7 @@
 		});
 
 		out.addEventListener('compositionend', function (e) {
-			var block = liveActive() && liveBlockFor(e.target);
+			var block = liveEditing() && liveBlockFor(e.target);
 			if (!block || block.getAttribute('contenteditable') !== 'true') return;
 			block.__liveDirty = true;
 			clearTimeout(liveInputTimer);
@@ -683,7 +739,7 @@
 		});
 
 		out.addEventListener('focusout', function (e) {
-			if (!liveActive()) return;
+			if (!liveEditing()) return;
 			var block = liveBlockFor(e.target);
 			if (!block || block.getAttribute('contenteditable') !== 'true') return;
 			clearTimeout(liveInputTimer);
@@ -691,7 +747,7 @@
 		});
 
 		out.addEventListener('keydown', function (e) {
-			if (!liveActive()) return;
+			if (!liveEditing()) return;
 			var block = liveBlockFor(e.target);
 			if (!block || block.getAttribute('contenteditable') !== 'true') return;
 			if (e.key === 'Escape') {
@@ -714,7 +770,7 @@
 		});
 
 		out.addEventListener('paste', function (e) {
-			if (!liveActive()) return;
+			if (!liveEditing()) return;
 			var block = liveBlockFor(e.target);
 			if (!block || block.getAttribute('contenteditable') !== 'true') return;
 			var text = e.clipboardData && e.clipboardData.getData('text/plain');
@@ -763,13 +819,54 @@
 			});
 		});
 
-		document.addEventListener('selectionchange', function () {
-			if (!liveActive()) return;
-			hideInlineToolbar();
+		out.addEventListener('dblclick', function (e) {
+			if (!liveEditing() || liveLocked()) return;
+			if (e.target.closest('a,button,input,.code-copy,.mermaid-toolbar,.mermaid-viewport')) return;
+			var liveBlock = liveBlockFor(e.target);
+			if (liveBlock && liveBlock.classList.contains('live-src')) {
+				e.preventDefault();
+				liveEditSource(liveBlock);
+			}
 		});
 
-		out.addEventListener('mousemove', function () {
-			hideBlockChip();
+		document.addEventListener('paste', function (e) {
+			if (!liveEditing() || liveLocked()) return;
+			var tgt = e.target;
+			if (tgt && tgt.closest && tgt.closest('input,textarea,select,dialog,[contenteditable="true"]')) return;
+			var text = e.clipboardData && e.clipboardData.getData('text/plain');
+			if (!text) return;
+			e.preventDefault();
+			liveAppendMarkdown(text);
+		});
+
+		out.addEventListener('click', function (e) {
+			if (!liveEditing() || liveLocked() || e.target !== out || $editor.val().trim()) return;
+			$editor.val(LIVE_PLACEHOLDER + '\n');
+			liveFocusStart = 0;
+			renderPreview();
+		});
+
+		document.addEventListener('selectionchange', function () {
+			if (!liveEditing()) {
+				hideInlineToolbar();
+				return;
+			}
+			updateInlineToolbarPosition();
+		});
+
+		out.addEventListener('mousemove', function (e) {
+			if (!liveEditing() || liveLocked()) {
+				hideBlockChip();
+				return;
+			}
+			var block = previewBlockFor(e.target);
+			if (!block) {
+				hideBlockChip();
+				return;
+			}
+			if (block !== hoveredBlock || (blockChipEl && blockChipEl.classList.contains('hidden'))) {
+				positionBlockChip(block);
+			}
 		});
 
 		out.addEventListener('mouseleave', function (e) {
@@ -825,5 +922,31 @@
 		var sel = document.getElementById('header-viewmode');
 		if (sel) sel.value = mode;
 		liveBindEvents();
+		if (mode === 'live' && !isFullview()) {
+			liveEnsureTurndown().then(liveAfterPreview, function () {});
+		}
 		if (!skipRender && api && api.renderPreview) api.renderPreview();
 	}
+
+	window.rtlmdOnFullviewChange = function () {
+		if (!api) return;
+		if (isFullview()) {
+			var editing = document.querySelectorAll('#output [contenteditable="true"]');
+			for (var i = 0; i < editing.length; i++) {
+				if (editing[i].__liveDirty) liveFinalizeBlock(editing[i]);
+			}
+		}
+		var active = document.activeElement;
+		if (active && active.getAttribute && active.getAttribute('contenteditable') === 'true') {
+			active.blur();
+		}
+		hideBlockChip();
+		hideInlineToolbar();
+		if (liveActive() && !isFullview()) {
+			liveEnsureTurndown().then(function () {
+				if (api && api.renderPreview) api.renderPreview();
+			}, function () {});
+			return;
+		}
+		if (api.renderPreview) api.renderPreview();
+	};
